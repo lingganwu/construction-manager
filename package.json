@@ -1,0 +1,65 @@
+{
+  "build": {
+    "appId": "com.lgwu.constructionmanager",
+    "copyright": "Copyright © 2026",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "construction-manager-v1.html",
+      "main.js",
+      "package.json",
+      "build/**/*"
+    ],
+    "nsis": {
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "${productName}-${version}-setup-${arch}.${ext}",
+      "createDesktopShortcut": true,
+      "oneClick": false,
+      "shortcutName": "施工管理"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portable-${arch}.${ext}"
+    },
+    "productName": "施工管理",
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "nsis"
+        },
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "portable"
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/core": "^7.4.0",
+    "@capacitor/filesystem": "^7.0.2"
+  },
+  "description": "施工管理工具 v1.0：Windows 桌面版（Electron）与 Android App（Capacitor），单文件 HTML 应用。",
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.0",
+    "electron": "^34.2.0",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.0"
+  },
+  "main": "main.js",
+  "name": "construction-manager",
+  "scripts": {
+    "android:debug": "cap sync android && cd android && gradlew assembleDebug",
+    "cap:open": "cap open android",
+    "cap:sync": "cap sync android",
+    "dist:win": "electron-builder --win",
+    "start": "electron ."
+  },
+  "version": "1.0.0"
+}

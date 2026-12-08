@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>施工管理工具</title>
+<!--
+  施工管理工具 v1.0（单文件网页应用）
+  ============================================================
+  用途：施工现场日常管理，之后用于办理软件著作权。
+  打开方式：用浏览器直接打开本文件即可使用，无需安装、无需联网。
+  数据保存：全部数据保存在浏览器本地（localStorage），刷新、关闭
+            后都不会丢失。换电脑或清浏览器数据前，请先在「数据管理」
+            里导出备份文件。
+  功能（共 15 项）：
+    1 现场进度  2 人员机械投入  3 质量安全检查  4 问题整改
+    5 日志记录  6 异常提醒      7 整改跟踪      8 报表汇总
+    9 材料进出场与验收  10 设计变更与签证  11 隐蔽工程验收
+    12 影像资料  13 分包单位管理  14 天气停工记录  15 安全事故登记
+  技术：纯 HTML + CSS + JavaScript，无任何外部依赖。
+-->
+<style>
+  /* ---------- 基础样式：干净清楚，大字大按钮，现场的人能看懂 ---------- */
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+         background: #f2f4f7; color: #222; font-size: 16px; line-height: 1.6; }
+  header { background: #1f4e79; color: #fff; padding: 16px 20px; }
+  header h1 { margin: 0; font-size: 26px; }
+  header p { margin: 4px 0 0; color: #cfe0ef; font-size: 14px; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  /* 顶部导航：功能分区，一眼找到 */
+  nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
+  nav button { padding: 10px 14px; font-size: 15px; border: 1px solid #1f4e79;
+               background: #fff; color: #1f4e79; border-radius: 6px; cursor: pointer; }
+  nav button.active { background: #1f4e79; color: #fff; }
+  nav button .badge { display: inline-block; min-width: 20px; padding: 0 5px;
+               margin-left: 4px; background: #d93025; color: #fff; border-radius: 10px;
+               font-size: 12px; line-height: 20px; text-align: center; }
+  section.panel { display: none; background: #fff; border-radius: 8px;
+               padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  section.panel.show { display: block; }
+  h2 { margin: 0 0 12px; font-size: 20px; color: #1f4e79;
+       border-left: 5px solid #1f4e79; padding-left: 10px; }
+  h3 { font-size: 17px; margin: 18px 0 8px; color: #333; }
+  .hint { color: #666; font-size: 14px; margin: 0 0 12px; }
+  /* 表单：每行一个字段，标签在上，输入框够大 */
+  form.f { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+           gap: 10px 14px; margin-bottom: 14px; }
+  form.f label { display: block; font-size: 14px; color: #444; margin-bottom: 3px; }
+  form.f label b { color: #d93025; }
+  form.f input, form.f select, form.f textarea {
+           width: 100%; padding: 9px 10px; font-size: 15px;
+           border: 1px solid #bbb; border-radius: 5px; background: #fff; }
+  form.f textarea { grid-column: 1 / -1; min-height: 64px; resize: vertical; }
+  form.f .full { grid-column: 1 / -1; }
+  .btn { padding: 10px 20px; font-size: 16px; border: none; border-radius: 6px;
+         cursor: pointer; background: #1f4e79; color: #fff; }
+  .btn.green { background: #2e7d32; }
+  .btn.red { background: #d93025; }
+  .btn.gray { background: #888; }
+  .btn.small { padding: 4px 10px; font-size: 13px; margin: 1px 2px; }
+  /* 表格：行与行分明，超期整行标红 */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 6px; }
+  th, td { border: 1px solid #ddd; padding: 7px 8px; text-align: left; vertical-align: top; }
+  th { background: #eaf0f6; color: #1f4e79; white-space: nowrap; }
+  tr.overdue { background: #fdecea; }          /* 超期 / 滞后 / 隐患：整行标红 */
+  tr.overdue td:first-child { border-left: 4px solid #d93025; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; color: #fff; }
+  .tag.red { background: #d93025; } .tag.green { background: #2e7d32; }
+  .tag.orange { background: #e8710a; } .tag.gray { background: #888; }
+  .tag.blue { background: #1f4e79; }
+  /* 总览卡片 */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .card { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #fafbfc; }
+  .card.alert { border-color: #d93025; background: #fdecea; }
+  .card .num { font-size: 30px; font-weight: bold; color: #1f4e79; }
+  .card.alert .num { color: #d93025; }
+  .card .lbl { font-size: 14px; color: #555; }
+  .alert-list { margin: 10px 0 0; padding-left: 20px; }
+  .alert-list li { color: #b3261e; margin: 4px 0; }
+  .alert-list li.ok { color: #2e7d32; }
+  .thumb { width: 120px; height: 90px; object-fit: cover; border: 1px solid #ccc; border-radius: 4px; }
+  .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+  .photo-item { border: 1px solid #ddd; border-radius: 6px; padding: 8px; font-size: 13px; }
+  .photo-item img { width: 100%; height: 130px; object-fit: cover; border-radius: 4px; }
+  #signPad { border: 1px solid #999; border-radius: 4px; background: #fff;
+             touch-action: none; cursor: crosshair; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .toolbar input, .toolbar select { padding: 7px 9px; font-size: 14px; border: 1px solid #bbb; border-radius: 5px; }
+  .empty { color: #888; font-size: 14px; padding: 10px 0; }
+  footer { text-align: center; color: #888; font-size: 13px; padding: 18px 0 30px; }
+  /* 打印：只打报表内容，不打导航和按钮 */
+  @media print {
+    body { background: #fff; }
+    nav, form.f, .toolbar, .btn, header p, footer { display: none !important; }
+    section.panel { display: block !important; box-shadow: none; padding: 0; }
+    section.panel:not(.show) { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏗️ 施工管理工具</h1>
+  <p>项目：<span id="projName">某某工程项目</span>
+    　|　今天：<span id="todayStr"></span>
+    　|　数据保存在本机浏览器，刷新不丢失</p>
+</header>
+
+<div class="wrap">
+  <!-- ======================= 导航 ======================= -->
+  <nav id="mainNav">
+    <button data-sec="dashboard" class="active" onclick="showSec('dashboard')">📊 总览提醒</button>
+    <button data-sec="progress" onclick="showSec('progress')">1 现场进度</button>
+    <button data-sec="labor" onclick="showSec('labor')">2 人员机械</button>
+    <button data-sec="checks" onclick="showSec('checks')">3 质量安全检查</button>
+    <button data-sec="issues" onclick="showSec('issues')">4 问题整改<span class="badge" id="badgeIssues" style="display:none"></span></button>
+    <button data-sec="logs" onclick="showSec('logs')">5 施工日志</button>
+    <button data-sec="materials" onclick="showSec('materials')">9 材料进出场</button>
+    <button data-sec="changes" onclick="showSec('changes')">10 变更签证</button>
+    <button data-sec="concealed" onclick="showSec('concealed')">11 隐蔽验收</button>
+    <button data-sec="photos" onclick="showSec('photos')">12 影像资料</button>
+    <button data-sec="subs" onclick="showSec('subs')">13 分包单位</button>
+    <button data-sec="weather" onclick="showSec('weather')">14 天气停工</button>
+    <button data-sec="accidents" onclick="showSec('accidents')">15 安全事故</button>
+    <button data-sec="report" onclick="showSec('report')">8 报表汇总</button>
+    <button data-sec="data" onclick="showSec('data')">⚙️ 数据管理</button>
+  </nav>
+
+  <!-- ======================= 总览 / 异常提醒（功能6） ======================= -->
+  <section class="panel show" id="sec-dashboard">
+    <h2>总览与异常提醒</h2>
+    <p class="hint">红色就是要马上处理的事：进度滞后、整改超期、安全隐患，系统每天自动算，不用人工盯。</p>
+    <div class="cards" id="dashCards"></div>
+    <h3>⚠️ 待处理提醒</h3>
+    <ul class="alert-list" id="alertList"></ul>
+    <h3>最近动态</h3>
+    <div id="recentList"></div>
+  </section>
+
+  <!-- ======================= 1 现场进度 ======================= -->
+  <section class="panel" id="sec-progress">
+    <h2>1. 现场进度</h2>
+    <p class="hint">按日期记：今天在哪个部位干了什么、计划完成多少、实际完成多少。实际比计划少，自动标红算滞后。</p>
+    <form class="f" onsubmit="addProgress(event)">
+      <div><label>日期 <b>*</b></label><input type="date" id="pgDate" required></div>
+      <div><label>施工部位 <b>*</b></label><input id="pgPart" placeholder="例：3#楼二层" required></div>
+      <div><label>计划完成比例（%）</label><input type="number" id="pgPlan" min="0" max="100" value="100"></div>
+      <div><label>实际完成比例（%）<b>*</b></label><input type="number" id="pgActual" min="0" max="100" required placeholder="例：80"></div>
+      <div class="full"><label>完成内容 <b>*</b></label><textarea id="pgContent" required placeholder="例：二层梁板钢筋绑扎完成，模板支设完成一半"></textarea></div>
+      <div class="full"><label>备注</label><input id="pgNote" placeholder="例：因下雨，下午停工半天"></div>
+      <div class="full"><button class="btn" type="submit">＋ 保存进度</button></div>
+    </form>
+    <div class="toolbar">
+      <input id="pgFilter" placeholder="按部位 / 内容筛选" oninput="renderProgress()">
+      <button class="btn gray small" onclick="exportCSV('progress')">导出 CSV</button>
+    </div>
+    <div id="progressList"></div>
+  </section>
+
+  <!-- ======================= 2 人员机械投入 ======================= -->
+  <section class="panel" id="sec-labor">
+    <h2>2. 人员机械投入</h2>
+    <p class="hint">每天记一次：进场多少人、都是什么工种；机械什么型号、干了几个台班。</p>
+    <form class="f" onsubmit="addLabor(event)">
+      <div><label>日期 <b>*</b></label><input type="date" id="lbDate" required></div>
+      <div><label>进场人数 <b>*</b></label><input type="number" id="lbWorkers" min="0" required placeholder="例：42"></div>
+      <div class="full"><label>工种与人数 <b>*</b></label><textarea id="lbTrades" required placeholder="每行一个，例：钢筋工 12人&#10;木工 15人&#10;混凝土工 8人&#10;普工 7人"></textarea></div>
+      <div class="full"><label>机械设备（型号与台班）<b>*</b></label><textarea id="lbMachines" required placeholder="每行一台，例：塔吊 QTZ63 1台班&#10;挖掘机 220型 1台班&#10;混凝土泵车 1台班"></textarea></div>
+      <div class="full"><label>备注</label><input id="lbNote" placeholder="例：夜班加 6 人"></div>
+      <div class="full"><button class="btn" type="submit">＋ 保存投入记录</button></div>
+    </form>
+    <div class="toolbar">
+      <input type="date" id="lbFilterDate" onchange="renderLabor()" title="按日期筛选">
+      <button class="btn gray small" onclick="exportCSV('labor')">导出 CSV</button>
+    </div>
+    <div id="laborList"></div>
+  </section>
+
+  <!-- ======================= 3 质量安全检查 ======================= -->
+  <section class="panel" id="sec-checks">
+    <h2>3. 质量安全检查</h2>
+    <p class="hint">先在下面写检查项（每行一项，可改模板），点“生成检查表”，逐项打勾打分，保存后结果可查；有不合格项自动进提醒。</p>
+    <form class="f" onsubmit="addCheck(event)">
+      <div><label>检查日期 <b>*</b></label><input type="date" id="ckDate" required></div>
+      <div><label>检查类型 <b>*</b></label>
+        <select id="ckType" onchange="setCheckTemplate()">
+          <option value="质量检查">质量检查</option>
+          <option value="安全检查">安全检查</option>
+        </select></div>
+      <div><label>检查部位 <b>*</b></label><input id="ckPart" placeholder="例：3#楼二层" required></div>
+      <div><label>检查人 <b>*</b></label><input id="ckInspector" required placeholder="例：张工"></div>
+      <div class="full"><label>检查项（每行一项）<b>*</b></label>
+        <textarea id="ckItemsText" rows="4"></textarea></div>
+      <div class="full">
+        <button class="btn gray" type="button" onclick="buildCheckItems()">↓ 生成检查表（打勾打分）</button>
+      </div>
+      <div class="full" id="checkItemsBox"></div>
+      <div class="full"><label>备注</label><input id="ckNote" placeholder="例：发现 2 处问题，已开整改单"></div>
+      <div class="full"><button class="btn" type="submit">＋ 保存检查结果</button></div>
+    </form>
+    <div class="toolbar">
+      <select id="ckFilterType" onchange="renderChecks()">
+        <option value="">全部类型</option><option>质量检查</option><option>安全检查</option>
+      </select>
+      <button class="btn gray small" onclick="exportCSV('checks')">导出 CSV</button>
+    </div>
+    <div id="checksList"></div>
+  </section>
+
+  <!-- ======================= 4 问题整改 + 7 整改跟踪 ======================= -->
+  <section class="panel" id="sec-issues">
+    <h2>4. 问题整改 / 7. 整改跟踪</h2>
+    <p class="hint">发现问题就登记：派给谁、哪天改完。状态一路走：待整改 → 整改中 → 待复查 → 已闭环，全程可查；到期限没改完，整行标红提醒。</p>
+    <form class="f" onsubmit="addIssue(event)">
+      <div><label>发现日期 <b>*</b></label><input type="date" id="isDate" required></div>
+      <div><label>问题部位 <b>*</b></label><input id="isPart" placeholder="例：3#楼二层" required></div>
+      <div><label>问题等级 <b>*</b></label>
+        <select id="isLevel"><option>一般</option><option>较重</option><option>严重（安全隐患）</option></select></div>
+      <div><label>责任人 <b>*</b></label><input id="isPerson" required placeholder="例：李班组"></div>
+      <div><label>整改期限 <b>*</b></label><input type="date" id="isDeadline" required></div>
+      <div><label>发现人</label><input id="isFinder" placeholder="例：张工"></div>
+      <div class="full"><label>问题描述 <b>*</b></label><textarea id="isTitle" required placeholder="例：二层梁底模板支撑间距过大，存在坍塌隐患"></textarea></div>
+      <div class="full"><button class="btn" type="submit">＋ 登记问题</button></div>
+    </form>
+    <div class="toolbar">
+      <select id="isFilterStatus" onchange="renderIssues()">
+        <option value="">全部状态</option><option>待整改</option><option>整改中</option>
+        <option>待复查</option><option>已闭环</option>
+      </select>
+      <label><input type="checkbox" id="isFilterOverdue" onchange="renderIssues()"> 只看超期未改</label>
+      <button class="btn gray small" onclick="exportCSV('issues')">导出 CSV</button>
+    </div>
+    <div id="issuesList"></div>
+  </section>
+
+  <!-- ======================= 5 日志记录 ======================= -->
+  <section class="panel" id="sec-logs">
+    <h2>5. 施工日志</h2>
+    <p class="hint">每天写一条日志：天气、干了什么、有什么事。写错了可以点“修改”改，改完保存。</p>
+    <form class="f" onsubmit="addLog(event)">
+      <input type="hidden" id="lgEditId" value="">
+      <div><label>日期 <b>*</b></label><input type="date" id="lgDate" required></div>
+      <div><label>天气</label><input id="lgWeather" placeholder="例：晴 12~20℃"></div>
+      <div class="full"><label>日志内容 <b>*</b></label><textarea id="lgContent" required placeholder="例：今日 3#楼二层梁板钢筋绑扎完成 80%，混凝土班组进场 8 人；下午质检发现模板支撑间距问题，已开整改单。"></textarea></div>
+      <div class="full"><label>备注</label><input id="lgNote" placeholder="例：明日计划浇筑二层顶板"></div>
+      <div class="full">
+        <button class="btn" type="submit" id="lgSubmitBtn">＋ 保存日志</button>
+        <button class="btn gray" type="button" id="lgCancelBtn" style="display:none" onclick="cancelLogEdit()">取消修改</button>
+      </div>
+    </form>
+    <div class="toolbar">
+      <input type="date" id="lgFilterDate" onchange="renderLogs()" title="按日期筛选">
+      <button class="btn gray small" onclick="exportCSV('logs')">导出 CSV</button>
+    </div>
+    <div id="logsList"></div>
+  </section>
+
+  <!-- ======================= 9 材料进出场与验收 ======================= -->
+  <section class="panel" id="sec-materials">
+    <h2>9. 材料进出场与验收</h2>
+    <p class="hint">材料进场先登记、再验收：合格才能用，不合格要退场。库存数量自动加减，随时能查还剩多少。</p>
+    <form class="f" onsubmit="addMaterial(event)">
+      <div><label>日期 <b>*</b></label><input type="date" id="mtDate" required></div>
+      <div><label>进出场 <b>*</b></label>
+        <select id="mtInOut"><option value="进场">进场</option><option value="出场（领用/退场）">出场（领用/退场）</option></select></div>
+      <div><label>材料名称 <b>*</b></label><input id="mtName" required placeholder="例：钢筋 HRB400"></div>
+      <div><label>规格型号 <b>*</b></label><input id="mtSpec" required placeholder="例：Φ20"></div>
+      <div><label>数量 <b>*</b></label><input type="number" id="mtQty" min="0" step="any" required placeholder="例：10"></div>
+      <div><label>单位</label><input id="mtUnit" placeholder="例：吨" value="吨"></div>
+      <div><label>供货商</label><input id="mtSupplier" placeholder="例：××钢材公司"></div>
+      <div><label>验收结果 <b>*</b></label>
+        <select id="mtAccept"><option>合格</option><option>不合格</option><option>待验收</option></select></div>
+      <div class="full"><label>备注</label><input id="mtNote" placeholder="例：随车带合格证；不合格原因：锈蚀严重，已退场"></div>
+      <div class="full"><button class="btn" type="submit">＋ 保存材料记录</button></div>
+    </form>
+    <h3>库存一览（按材料 + 规格汇总）</h3>
+    <div id="stockList"></div>
+    <div class="toolbar">
+      <input id="mtFilter" placeholder="按材料名 / 供货商筛选" oninput="renderMaterials()">
+      <button class="btn gray small" onclick="exportCSV('materials')">导出 CSV</button>
+    </div>
+    <div id="materialsList"></div>
+  </section>
+
+  <!-- ======================= 10 设计变更与签证 ======================= -->
+  <section class="panel" id="sec-changes">
+    <h2>10. 设计变更与签证</h2>
+    <p class="hint">设计改了、现场多干了活，都登记：改了什么、影响几天、多少钱、批到哪一步了。</p>
+    <form class="f" onsubmit="addChange(event)">
+      <div><label>日期 <b>*</b></label><input type="date" id="cgDate" required></div>
+      <div><label>编号</label><input id="cgNo" placeholder="例：BG-001 / QZ-001"></div>
+      <div><label>类型 <b>*</b></label>
+        <select id="cgType"><option>设计变更</option><option>现场签证</option></select></div>
+      <div><label>影响工期（天）</label><input type="number" id="cgDays" step="any" placeholder="例：3，提前填负数"></div>
+      <div><label>影响费用（元）</label><input type="number" id="cgCost" step="any" placeholder="例：12000"></div>
+      <div><label>审批状态 <b>*</b></label>
+        <select id="cgStatus"><option>待审批</option><option>审批中</option><option>已批准</option><option>已驳回</option></select></div>
+      <div class="full"><label>变更 / 签证内容 <b>*</b></label><textarea id="cgContent" required placeholder="例：3#楼二层梁截面由 300×600 改为 300×700，增加钢筋用量"></textarea></div>
+      <div class="full"><button class="btn" type="submit">＋ 保存变更 / 签证</button></div>
+    </form>
+    <div class="toolbar">
+      <select id="cgFilterStatus" onchange="renderChanges()">
+        <option value="">全部状态</option><option>待审批</option><option>审批中</option>
+        <option>已批准</option><option>已驳回</option>
+      </select>
+      <button class="btn gray small" onclick="exportCSV('changes')">导出 CSV</button>
+    </div>
+    <div id="changesList"></div>
+  </section>
+
+  <!-- ======================= 11 隐蔽工程验收 ======================= -->
+  <section class="panel" id="sec-concealed">
+    <h2>11. 隐蔽工程验收</h2>
+    <p class="hint">基础、管线这些盖住就看不见的活，覆盖前必须验收：拍照片、验收人签字，留底备查。</p>
+    <form class="f" onsubmit="addConcealed(event)">
+      <div><label>验收日期 <b>*</b></label><input type="date" id="ccDate" required></div>
+      <div><label>隐蔽部位 <b>*</b></label><input id="ccPart" required placeholder="例：3#楼基础底板"></div>
+      <div><label>验收人 <b>*</b></label><input id="ccInspector" required placeholder="例：监理 王工"></div>
+      <div><label>验收结果 <b>*</b></label>
+        <select id="ccResult"><option>合格，可覆盖</option><option>不合格，整改后复验</option></select></div>
+      <div><label>现场照片</label><input type="file" id="ccPhoto" accept="image/*"></div>
+      <div class="full"><label>验收内容 <b>*</b></label><textarea id="ccContent" required placeholder="例：底板钢筋绑扎、垫层、防水层检查，符合图纸要求"></textarea></div>
+      <div class="full"><label>验收人签字（在框里写字）<b>*</b></label>
+        <canvas id="signPad" width="520" height="140"></canvas><br>
+        <button class="btn gray small" type="button" onclick="clearSign()">清除重签</button>
+        <span class="hint">不签字保存不了。</span></div>
+      <div class="full"><button class="btn" type="submit">＋ 保存验收记录</button></div>
+    </form>
+    <div id="concealedList"></div>
+  </section>
+
+  <!-- ======================= 12 影像资料 ======================= -->
+  <section class="panel" id="sec-photos">
+    <h2>12. 影像资料</h2>
+    <p class="hint">现场照片按日期和部位上传，自动打上时间水印；同一部位按时间排，就是进度对比，出了问题也是证据。</p>
+    <form class="f" onsubmit="addPhoto(event)">
+      <div><label>拍摄日期 <b>*</b></label><input type="date" id="phDate" required></div>
+      <div><label>部位 <b>*</b></label><input id="phPart" required placeholder="例：3#楼二层"></div>
+      <div><label>选择照片 <b>*</b></label><input type="file" id="phFile" accept="image/*" required></div>
+      <div class="full"><label>说明</label><input id="phDesc" placeholder="例：二层梁板钢筋绑扎完成"></div>
+      <div class="full"><button class="btn" type="submit">＋ 上传照片（自动加时间水印）</button></div>
+    </form>
+    <div class="toolbar">
+      <input id="phFilterPart" placeholder="按部位筛选（进度对比用）" oninput="renderPhotos()">
+      <input type="date" id="phFilterDate" onchange="renderPhotos()" title="按日期筛选">
+      <span class="hint" id="photoCount"></span>
+    </div>
+    <div class="photo-grid" id="photosList"></div>
+  </section>
+
+  <!-- ======================= 13 分包单位管理 ======================= -->
+  <section class="panel" id="sec-subs">
+    <h2>13. 分包单位管理</h2>
+    <p class="hint">每个分包队伍登记：负责人、电话、哪天进场、负责哪块活、干到什么程度。</p>
+    <form class="f" onsubmit="addSub(event)">
+      <div><label>分包单位名称 <b>*</b></label><input id="sbName" required placeholder="例：××劳务公司钢筋班"></div>
+      <div><label>负责人 <b>*</b></label><input id="sbHead" required placeholder="例：李四"></div>
+      <div><label>联系电话</label><input id="sbPhone" placeholder="例：13800000000"></div>
+      <div><label>进场时间 <b>*</b></label><input type="date" id="sbEntry" required></div>
+      <div><label>负责内容 <b>*</b></label><input id="sbScope" required placeholder="例：3#楼钢筋绑扎"></div>
+      <div><label>完成情况</label>
+        <select id="sbProgress"><option>未进场</option><option>施工中</option><option>已完成</option><option>已退场</option></select></div>
+      <div class="full"><label>备注</label><input id="sbNote" placeholder="例：高峰期 25 人"></div>
+      <div class="full"><button class="btn" type="submit">＋ 保存分包单位</button></div>
+    </form>
+    <div id="subsList"></div>
+  </section>
+
+  <!-- ======================= 14 天气停工记录 ======================= -->
+  <section class="panel" id="sec-weather">
+    <h2>14. 天气停工记录</h2>
+    <p class="hint">下雨、大风、极端天气停工就记下来：为什么停、停了几天，停工天数计入工期影响，报表里汇总。</p>
+    <form class="f" onsubmit="addWeather(event)">
+      <div><label>日期 <b>*</b></label><input type="date" id="wtDate" required></div>
+      <div><label>天气情况 <b>*</b></label>
+        <select id="wtType"><option>暴雨</option><option>大雨</option><option>大风</option>
+        <option>高温</option><option>严寒</option><option>雾霾 / 沙尘</option><option>其他极端天气</option></select></div>
+      <div><label>停工天数 <b>*</b></label><input type="number" id="wtDays" min="0" step="0.5" required placeholder="例：1 或 0.5"></div>
+      <div><label>是否全天停工</label>
+        <select id="wtFull"><option>是，全天停工</option><option>否，部分停工</option></select></div>
+      <div class="full"><label>停工原因 <b>*</b></label><textarea id="wtReason" required placeholder="例：暴雨，基坑积水，塔吊停止作业"></textarea></div>
+      <div class="full"><button class="btn" type="submit">＋ 保存停工记录</button></div>
+    </form>
+    <div class="toolbar"><button class="btn gray small" onclick="exportCSV('weather')">导出 CSV</button></div>
+    <div id="weatherList"></div>
+  </section>
+
+  <!-- ======================= 15 安全事故登记 ======================= -->
+  <section class="panel" id="sec-accidents">
+    <h2>15. 安全事故登记</h2>
+    <p class="hint">出了安全事故或发现隐患就登记：经过、怎么处理的、谁负责。没处理完的，在总览里标红提醒。</p>
+    <form class="f" onsubmit="addAccident(event)">
+      <div><label>发生日期 <b>*</b></label><input type="date" id="acDate" required></div>
+      <div><label>事故 / 隐患名称 <b>*</b></label><input id="acTitle" required placeholder="例：工人未系安全带高处作业"></div>
+      <div><label>等级 <b>*</b></label>
+        <select id="acLevel"><option>隐患</option><option>轻微事故</option><option>一般事故</option><option>重大事故</option></select></div>
+      <div><label>责任人 <b>*</b></label><input id="acPerson" required placeholder="例：李班组"></div>
+      <div><label>处理状态 <b>*</b></label>
+        <select id="acStatus"><option>未处理</option><option>处理中</option><option>已处理</option></select></div>
+      <div class="full"><label>事故经过 <b>*</b></label><textarea id="acDesc" required placeholder="例：巡查发现 3#楼二层 2 名工人在临边作业未系安全带，已当场制止"></textarea></div>
+      <div class="full"><label>处理结果</label><textarea id="acHandling" placeholder="例：对班组罚款并重新交底，复查合格"></textarea></div>
+      <div class="full"><button class="btn" type="submit">＋ 保存事故记录</button></div>
+    </form>
+    <div class="toolbar"><button class="btn gray small" onclick="exportCSV('accidents')">导出 CSV</button></div>
+    <div id="accidentsList"></div>
+  </section>
+
+  <!-- ======================= 8 报表汇总 ======================= -->
+  <section class="panel" id="sec-report">
+    <h2>8. 报表汇总</h2>
+    <p class="hint">选一段日期，汇总这段时间里的进度、人员机械、检查、整改、材料、停工数据；能导出 CSV，也能直接打印。</p>
+    <div class="toolbar">
+      <label>从 <input type="date" id="rpFrom"></label>
+      <label>到 <input type="date" id="rpTo"></label>
+      <button class="btn small" onclick="setReportRange('week')">本周</button>
+      <button class="btn small" onclick="setReportRange('month')">本月</button>
+      <button class="btn green" onclick="genReport()">生成报表</button>
+      <button class="btn gray" onclick="exportReportCSV()">导出报表 CSV</button>
+      <button class="btn gray" onclick="window.print()">打印报表</button>
+    </div>
+    <div id="reportOut"><p class="empty">点“本周”或“本月”，再点“生成报表”。</p></div>
+  </section>
+
+  <!-- ======================= 数据管理 ======================= -->
+  <section class="panel" id="sec-data">
+    <h2>⚙️ 数据管理</h2>
+    <p class="hint">数据保存在本机浏览器里。换电脑、换浏览器之前，先导出备份；到新电脑上再导入，数据就回来了。</p>
+    <form class="f" onsubmit="saveProject(event)">
+      <div><label>项目名称</label><input id="pjName" placeholder="例：××小区 3#楼工程"></div>
+      <div class="full"><button class="btn" type="submit">保存项目名称</button></div>
+    </form>
+    <h3>备份与恢复</h3>
+    <div class="toolbar">
+      <button class="btn green" onclick="exportAllJSON()">⬇ 导出全部数据（备份 JSON）</button>
+      <label class="btn gray" style="cursor:pointer">⬆ 导入备份文件
+        <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importJSON(event)"></label>
+    </div>
+    <p class="hint" id="storageInfo"></p>
+    <h3>危险操作</h3>
+    <div class="toolbar">
+      <button class="btn red" onclick="clearAll()">清空全部数据（先导出备份！）</button>
+    </div>
+    <h3>使用说明</h3>
+    <p class="hint">每个功能的详细用法见随附的用户手册《construction-manager-manual-v1.md》。
+       本工具为单文件应用：把这个 HTML 文件拷到任何电脑，用浏览器打开就能用。</p>
+  </section>
+</div>
+
+<footer>施工管理工具 v1.0 ｜ 单文件网页应用 ｜ 数据保存在本机浏览器（localStorage）</footer>
+
+<script>
+"use strict";
+/* ==========================================================================
+   数据层：全部数据存在一个对象里，保存在浏览器 localStorage。
+   换一个键名即为新版本，旧数据不会被覆盖。
+   ========================================================================== */
+var LS_KEY = "sggl_db_v1";
+var DB = null;   // 内存中的数据库
+
+/* 默认空库：15 个功能各一个数组，外加项目名 */
+function emptyDB() {
+  return {
+    project: "某某工程项目",
+    progress: [],    // 1 现场进度
+    labor: [],       // 2 人员机械投入
+    checks: [],      // 3 质量安全检查
+    issues: [],      // 4/7 问题整改与跟踪
+    logs: [],        // 5 施工日志
+    materials: [],   // 9 材料进出场与验收
+    changes: [],     // 10 设计变更与签证
+    concealed: [],   // 11 隐蔽工程验收
+    photos: [],      // 12 影像资料
+    subs: [],        // 13 分包单位管理
+    weather: [],     // 14 天气停工记录
+    accidents: []    // 15 安全事故登记
+  };
+}
+
+/* 从 localStorage 读库；读不到或损坏就用空库 */
+function loadDB() {
+  try {
+    var raw = localStorage.getItem(LS_KEY);
+    if (!raw) return emptyDB();
+    var d = JSON.parse(raw);
+    var base = emptyDB();
+    for (var k in base) if (d[k] === undefined) d[k] = base[k];
+    return d;
+  } catch (e) { return emptyDB(); }
+}
+
+/* 保存到 localStorage（每次增删改后都调用） */
+function saveDB() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(DB)); }
+  catch (e) { alert("保存失败：浏览器存储空间可能满了，请先导出备份，再清理旧照片。"); }
+}
+
+/* ---------- 小工具 ---------- */
+function uid() { return "id" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function esc(s) {   /* 防 XSS：用户输入进表格前先转义 */
+  return String(s === undefined || s === null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function $(id) { return document.getElementById(id); }
+function val(id) { return $(id).value.trim(); }
+/* 日期比较用字符串即可（YYYY-MM-DD 字典序 = 时间序） */
+function isOverdue(it) { return it.status !== "已闭环" && it.deadline && it.deadline < todayStr(); }
+function isLag(p) { return Number(p.actual) < Number(p.planned); }
+/* 从“每行一条”的文本里数出台班总数：取每行里的数字相加 */
+function sumShifts(text) {
+  var total = 0, n = 0;
+  String(text || "").split("\n").forEach(function (line) {
+    var m = line.match(/(\d+(?:\.\d+)?)\s*台班/);
+    if (m) { total += parseFloat(m[1]); n++; }
+  });
+  return { total: total, lines: n };
+}
+/* 列表按日期倒序排（新的在前） */
+function byDateDesc(a, b) { return (b.date || "").localeCompare(a.date || ""); }
+
+/* ==========================================================================
+   界面切换
+   ========================================================================== */
+function showSec(name) {
+  document.querySelectorAll("section.panel").forEach(function (s) { s.classList.remove("show"); });
+  $("sec-" + name).classList.add("show");
+  document.querySelectorAll("#mainNav button").forEach(function (b) {
+    b.classList.toggle("active", b.getAttribute("data-sec") === name);
+  });
+  window.scrollTo(0, 0);
+}
+
+/* ==========================================================================
+   总览与异常提醒（功能 6）
+   规则：① 进度 实际<计划 = 滞后 ② 整改 到期未闭环 = 超期
+         ③ 检查不合格 / 事故未处理 = 安全隐患
+   ========================================================================== */
+function renderDash() {
+  var today = todayStr();
+  var overdue = DB.issues.filter(isOverdue);
+  var lag = DB.progress.filter(isLag);
+  var badChecks = DB.checks.filter(function (c) { return c.result !== "合格"; });
+  var openAcc = DB.accidents.filter(function (a) { return a.status !== "已处理"; });
+  var openIssues = DB.issues.filter(function (i) { return i.status !== "已闭环"; });
+  var closedIssues = DB.issues.filter(function (i) { return i.status === "已闭环"; });
+  var stopDays = DB.weather.reduce(function (s, w) { return s + (parseFloat(w.days) || 0); }, 0);
+
+  /* 导航上的角标：超期整改单数量 */
+  var badge = $("badgeIssues");
+  badge.style.display = overdue.length ? "inline-block" : "none";
+  badge.textContent = overdue.length;
+
+  $("dashCards").innerHTML =
+    card(openIssues.length, "待整改问题（单）", openIssues.length > 0) +
+    card(overdue.length, "⚠️ 超期未整改（单）", overdue.length > 0) +
+    card(lag.length, "⚠️ 进度滞后（条）", lag.length > 0) +
+    card(openAcc.length, "⚠️ 安全隐患 / 未处理事故", openAcc.length > 0) +
+    card(DB.progress.length, "进度记录（条）", false) +
+    card(DB.checks.length, "检查记录（次）", false) +
+    card(closedIssues.length, "已闭环整改（单）", false) +
+    card(stopDays, "累计停工（天）", false);
+
+  var html = "";
+  overdue.forEach(function (i) {
+    html += "<li>整改超期：" + esc(i.part) + " — " + esc(i.title) +
+      "（责任人 " + esc(i.person) + "，期限 " + esc(i.deadline) + "，已超期 " +
+      dayDiff(i.deadline, today) + " 天）</li>";
+  });
+  lag.forEach(function (p) {
+    html += "<li>进度滞后：" + esc(p.date) + " " + esc(p.part) + " 计划 " +
+      esc(p.planned) + "%，实际 " + esc(p.actual) + "%</li>";
+  });
+  badChecks.forEach(function (c) {
+    html += "<li>检查" + esc(c.result) + "：" + esc(c.date) + " " + esc(c.type) +
+      " " + esc(c.part) + "（检查人 " + esc(c.inspector) + "）</li>";
+  });
+  openAcc.forEach(function (a) {
+    html += "<li>安全" + esc(a.level) + "未处理：" + esc(a.title) +
+      "（责任人 " + esc(a.person) + "，" + esc(a.date) + "）</li>";
+  });
+  if (!html) html = '<li class="ok">✅ 目前没有异常提醒，一切正常。</li>';
+  $("alertList").innerHTML = html;
+
+  /* 最近动态：取各表最新 8 条拼在一起 */
+  var feed = [];
+  DB.progress.forEach(function (r) { feed.push({ d: r.date, t: "进度：" + r.part + " " + r.content }); });
+  DB.issues.forEach(function (r) { feed.push({ d: r.date, t: "整改：" + r.title + "（" + r.status + "）" }); });
+  DB.logs.forEach(function (r) { feed.push({ d: r.date, t: "日志：" + r.content }); });
+  DB.accidents.forEach(function (r) { feed.push({ d: r.date, t: "事故：" + r.title + "（" + r.status + "）" }); });
+  feed.sort(function (a, b) { return b.d.localeCompare(a.d); });
+  $("recentList").innerHTML = feed.length
+    ? "<ul>" + feed.slice(0, 8).map(function (f) {
+        return "<li>" + esc(f.d) + "　" + esc(f.t) + "</li>";
+      }).join("") + "</ul>"
+    : '<p class="empty">还没有记录，先从上面各功能里添加。</p>';
+}
+function card(num, lbl, isAlert) {
+  return '<div class="card' + (isAlert ? " alert" : "") + '"><div class="num">' + num +
+    '</div><div class="lbl">' + lbl + "</div></div>";
+}
+/* 两个日期相差天数（deadline 早于 today 时为正数） */
+function dayDiff(a, b) {
+  return Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 86400000);
+}
+
+/* ==========================================================================
+   通用：删一条记录（先问一句，防误删）
+   ========================================================================== */
+function delItem(coll, id) {
+  if (!confirm("确定删除这条记录吗？删除后不能恢复。")) return;
+  DB[coll] = DB[coll].filter(function (r) { return r.id !== id; });
+  saveDB(); renderAll();
+}
+
+/* ==========================================================================
+   1 现场进度
+   ========================================================================== */
+function addProgress(e) {
+  e.preventDefault();
+  DB.progress.push({
+    id: uid(), date: val("pgDate"), part: val("pgPart"),
+    planned: Number(val("pgPlan") || 100), actual: Number(val("pgActual")),
+    content: val("pgContent"), note: val("pgNote")
+  });
+  saveDB(); renderAll();
+  e.target.reset(); $("pgDate").value = todayStr();
+  alert("进度已保存。" + (isLag(DB.progress[DB.progress.length - 1]) ? "注意：实际低于计划，已标红算滞后。" : ""));
+}
+function renderProgress() {
+  var f = ($("pgFilter").value || "").trim();
+  var rows = DB.progress.slice().sort(byDateDesc).filter(function (p) {
+    return !f || (p.part + p.content).indexOf(f) >= 0;
+  });
+  if (!rows.length) { $("progressList").innerHTML = '<p class="empty">还没有进度记录。</p>'; return; }
+  var h = '<table><tr><th>日期</th><th>施工部位</th><th>完成内容</th><th>计划%</th><th>实际%</th><th>状态</th><th>备注</th><th>操作</th></tr>';
+  rows.forEach(function (p) {
+    var lag = isLag(p);
+    h += '<tr' + (lag ? ' class="overdue"' : "") + "><td>" + esc(p.date) + "</td><td>" + esc(p.part) +
+      "</td><td>" + esc(p.content) + "</td><td>" + esc(p.planned) + "</td><td>" + esc(p.actual) +
+      '</td><td>' + (lag ? '<span class="tag red">滞后</span>' : '<span class="tag green">正常</span>') +
+      "</td><td>" + esc(p.note) + '</td><td><button class="btn red small" onclick="delItem(\'progress\',\'' + p.id + "')\">删除</button></td></tr>";
+  });
+  $("progressList").innerHTML = h + "</table>";
+}
+
+/* ==========================================================================
+   2 人员机械投入
+   ========================================================================== */
+function addLabor(e) {
+  e.preventDefault();
+  DB.labor.push({
+    id: uid(), date: val("lbDate"), workers: Number(val("lbWorkers")),
+    trades: val("lbTrades"), machines: val("lbMachines"), note: val("lbNote")
+  });
+  saveDB(); renderAll();
+  e.target.reset(); $("lbDate").value = todayStr();
+  alert("投入记录已保存。");
+}
+function renderLabor() {
+  var fd = $("lbFilterDate").value;
+  var rows = DB.labor.slice().sort(byDateDesc).filter(function (r) { return !fd || r.date === fd; });
+  if (!rows.length) { $("laborList").innerHTML = '<p class="empty">还没有投入记录。</p>'; return; }
+  var h = '<table><tr><th>日期</th><th>人数</th><th>工种与人数</th><th>机械设备与台班</th><th>备注</th><th>操作</th></tr>';
+  rows.forEach(function (r) {
+    h += "<tr><td>" + esc(r.date) + "</td><td>" + esc(r.workers) + "</td><td>" +
+      esc(r.trades).replace(/\n/g, "<br>") + "</td><td>" +
+      esc(r.machines).replace(/\n/g, "<br>") + "</td><td>" + esc(r.note) +
+      '</td><td><button class="btn red small" onclick="delItem(\'labor\',\'' + r.id + "')\">删除</button></td></tr>";
+  });
+  $("laborList").innerHTML = h + "</table>";
+}
+
+/* ==========================================================================
+   3 质量安全检查：检查项打勾打分
+   ========================================================================== */
+var CHECK_TEMPLATES = {
+  "质量检查": "钢筋绑扎符合图纸要求\n混凝土强度符合设计要求\n模板支撑牢固，无松动\n砌体灰缝饱满，无通缝\n防水层无破损、无渗漏",
+  "安全检查": "临边防护齐全有效\n工人正确佩戴安全帽\n高处作业系安全带\n塔吊限位装置正常\n临时用电符合规范\n消防器材配备齐全"
+};
+function setCheckTemplate() { $("ckItemsText").value = CHECK_TEMPLATES[$("ckType").value]; }
+/* 把 textarea 里的每行检查项变成“打勾 + 打分”的行 */
+function buildCheckItems() {
+  var items = $("ckItemsText").value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+  if (!items.length) { alert("请先写检查项，每行一项。"); return; }
+  var h = '<table><tr><th style="width:46px">合格</th><th>检查项</th><th style="width:110px">得分（0-100）</th></tr>';
+  items.forEach(function (it, i) {
+    h += '<tr><td><input type="checkbox" class="ck-ok" checked style="width:20px;height:20px"></td><td>' +
+      esc(it) + '</td><td><input type="number" class="ck-score" min="0" max="100" value="100" style="width:90px"></td></tr>';
+  });
+  $("checkItemsBox").innerHTML = h + "</table>";
+}
+function addCheck(e) {
+  e.preventDefault();
+  var names = $("ckItemsText").value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+  var oks = document.querySelectorAll(".ck-ok");
+  var scores = document.querySelectorAll(".ck-score");
+  if (!names.length || oks.length !== names.length) { alert("请先点“生成检查表”，再逐项打勾打分。"); return; }
+  var items = names.map(function (n, i) {
+    return { name: n, ok: oks[i].checked, score: Number(scores[i].value || 0) };
+  });
+  var bad = items.filter(function (it) { return !it.ok || it.score < 60; }).length;
+  var avg = Math.round(items.reduce(function (s, it) { return s + it.score; }, 0) / items.length);
+  DB.checks.push({
+    id: uid(), date: val("ckDate"), type: val("ckType"), part: val("ckPart"),
+    inspector: val("ckInspector"), items: items,
+    result: bad ? "不合格，需整改" : "合格", avg: avg, note: val("ckNote")
+  });
+  saveDB(); renderAll();
+  e.target.reset(); $("ckDate").value = todayStr(); setCheckTemplate(); $("checkItemsBox").innerHTML = "";
+  alert("检查结果已保存。" + (bad ? "有 " + bad + " 项不合格，已标红提醒。" : "全部合格。"));
+}
+function renderChecks() {
+  var ft = $("ckFilterType").value;
+  var rows = DB.checks.slice().sort(byDateDesc).filter(function (c) { return !ft || c.type === ft; });
+  if (!rows.length) { $("checksList").innerHTML = '<p class="empty">还没有检查记录。</p>'; return; }
+  var h = '<table><tr><th>日期</th><th>类型</th><th>部位</th><th>检查人</th><th>检查项（✓合格 / ✗不合格 · 分）</th><th>平均分</th><th>结果</th><th>操作</th></tr>';
+  rows.forEach(function (c) {
+    var itemsHtml = c.items.map(function (it) {
+      return (it.ok ? "✓ " : "✗ ") + esc(it.name) + "（" + it.score + "分）";
+    }).join("<br>");
+    var bad = c.result !== "合格";
+    h += '<tr' + (bad ? ' class="overdue"' : "") + "><td>" + esc(c.date) + "</td><td>" + esc(c.type) +
+      "</td><td>" + esc(c.part) + "</td><td>" + esc(c.inspector) + "</td><td>" + itemsHtml +
+      "</td><td>" + esc(c.avg) + '</td><td><span class="tag ' + (bad ? "red" : "green") + '">' + esc(c.result) +
+      '</span></td><td><button class="btn red small" onclick="delItem(\'checks\',\'' + c.id + "')\">删除</button></td></tr>";
+  });
+  $("checksList").innerHTML = h + "</table>";
+}
+
+/* ==========================================================================
+   4 / 7 问题整改与跟踪：状态流转 + 全程记录
+   ========================================================================== */
+var ISSUE_STATUS = ["待整改", "整改中", "待复查", "已闭环"];
+function addIssue(e) {
+  e.preventDefault();
+  DB.issues.push({
+    id: uid(), date: val("isDate"), part: val("isPart"), level: val("isLevel"),
+    person: val("isPerson"), deadline: val("isDeadline"), finder: val("isFinder"),
+    title: val("isTitle"), status: "待整改",
+    history: [{ t: val("isDate"), s: "登记：待整改" }]
+  });
+  saveDB(); renderAll();
+  e.target.reset(); $("isDate").value = todayStr();
+  alert("问题已登记，派给 " + val("isPerson") + "，整改期限 " + val("isDeadline") + "。");
+}
+function setIssueStatus(id, status) {
+  var it = DB.issues.find(function (r) { return r.id === id; });
+  if (!it) return;
+  it.status = status;
+  if (status === "已闭环") it.closeDate = todayStr();
+  it.history.push({ t: todayStr(), s: "改为：" + status });
+  saveDB(); renderAll();
+}
+function renderIssues() {
+  var fs = $("isFilterStatus").value;
+  var onlyOverdue = $("isFilterOverdue").checked;
+  var rows = DB.issues.slice().sort(byDateDesc).filter(function (i) {
+    if (fs && i.status !== fs) return false;
+    if (onlyOverdue && !isOverdue(i)) return false;
+    return true;
+  });
+  if (!rows.length) { $("issuesList").innerHTML = '<p class="empty">还没有问题记录。</p>'; return; }
+  var h = '<table><tr><th>发现日期</th><th>部位</th><th>问题描述</th><th>等级</th><th>责任人</th><th>整改期限</th><th>状态</th><th>流转记录</th><th>操作</th></tr>';
+  rows.forEach(function (i) {
+    var od = isOverdue(i);
+    var tagCls = i.status === "已闭环" ? "green" : (od ? "red" : "orange");
+    var hist = i.history.map(function (x) { return esc(x.t) + " " + esc(x.s); }).join("<br>");
+    var btns = ISSUE_STATUS.filter(function (s) { return s !== i.status; }).map(function (s) {
+      return '<button class="btn small" onclick="setIssueStatus(\'' + i.id + "','" + s + "')\">" + s + "</button>";
+    }).join(" ");
+    h += '<tr' + (od ? ' class="overdue"' : "") + "><td>" + esc(i.date) + "</td><td>" + esc(i.part) +
+      "</td><td>" + esc(i.title) + "</td><td>" + esc(i.level) + "</td><td>" + esc(i.person) +
+      "</td><td>" + esc(i.deadline) + (od ? ' <span class="tag red">超期 ' + dayDiff(i.deadline, todayStr()) + " 天</span>" : "") +
+      '</td><td><span class="tag ' + tagCls + '">' + esc(i.status) + "</span></td><td>" + hist +
+      '</td><td style="white-space:nowrap">' + btns +
+      '<br><button class="btn red small" onclick="delItem(\'issues\',\'' + i.id + "')\">删除</button></td></tr>";
+  });
+  $("issuesList").innerHTML = h + "</table>";
+}
+
+/* ==========================================================================
+   5 施工日志：可查可改
+   ========================================================================== */
+function addLog(e) {
+  e.preventDefault();
+  var editId = val("lgEditId");
+  if (editId) {   /* 修改模式：改原记录 */
+    var r = DB.logs.find(function (x) { return x.id === editId; });
+    if (r) {
+      r.date = val("lgDate"); r.weather = val("lgWeather");
+      r.content = val("lgContent"); r.note = val("lgNote");
+    }
+    cancelLogEdit();
+    saveDB(); renderAll(); alert("日志已修改保存。");
+    return;
+  }
+  DB.logs.push({
+    id: uid(), date: val("lgDate"), weather: val("lgWeather"),
+    content: val("lgContent"), note: val("lgNote")
+  });
+  saveDB(); renderAll();
+  e.target.reset(); $("lgDate").value = todayStr();
+  alert("日志已保存。");
+}
+function editLog(id) {
+  var r = DB.logs.find(function (x) { return x.id === id; });
+  if (!r) return;
+  $("lgEditId").value = r.id;
+  $("lgDate").value = r.date; $("lgWeather").value = r.weather;
+  $("lgContent").value = r.content; $("lgNote").value = r.note;
+  $("lgSubmitBtn").textContent = "💾 保存修改";
+  $("lgCancelBtn").style.display = "inline-block";
+  window.scrollTo(0, 0);
+}
+function cancelLogEdit() {
+  $("lgEditId").value = "";
+  $("lgSubmitBtn").textContent = "＋ 保存日志";
+  $("lgCancelBtn").style.display = "none";
+  var f = document.querySelector("#sec-logs form"); f.reset(); $("lgDate").value = todayStr();
+}
+function renderLogs() {
+  var fd = $("lgFilterDate").value;
+  var rows = DB.logs.slice().sort(byDateDesc).filter(function (r) { return !fd || r.date === fd; });
+  if (!rows.length) { $("logsList").innerHTML = '<p class="empty">还没有日志。</p>'; return; }
+  var h = '<table><tr><th>日期</th><th>天气</th><th>日志内容</th><th>备注</th><th>操作</th></tr>';
+  rows.forEach(function (r) {
+    h += "<tr><td>" + esc(r.date) + "</td><td>" + esc(r.weather) + "</td><td>" + esc(r.content) +
+      "</td><td>" + esc(r.note) + '</td><td style="white-space:nowrap">' +
+      '<button class="btn small" onclick="editLog(\'' + r.id + "')\">修改</button> " +
+      '<button class="btn red small" onclick="delItem(\'logs\',\'' + r.id + "')\">删除</button></td></tr>";
+  });
+  $("logsList").innerHTML = h + "</table>";
+}
+
+/* ==========================================================================
+   9 材料进出场与验收：库存 = 进场 − 出场（只算验收合格的进场）
+   ========================================================================== */
+function addMaterial(e) {
+  e.preventDefault();
+  DB.materials.push({
+    id: uid(), date: val("mtDate"), inOut: val("mtInOut"), name: val("mtName"),
+    spec: val("mtSpec"), qty: Number(val("mtQty")), unit: val("mtUnit"),
+    supplier: val("mtSupplier"), accept: val("mtAccept"), note: val("mtNote")
+  });
+  saveDB(); renderAll();
+  e.target.reset(); $("mtDate").value = todayStr(); $("mtUnit").value = "吨";
+  var m = DB.materials[DB.materials.length - 1];
+  if (m.accept === "不合格") alert("材料已登记：验收不合格，请勿使用，按备注退场处理。");
+  else alert("材料记录已保存，库存已更新。");
+}
+function renderMaterials() {
+  /* 库存汇总：同名 + 同规格的材料，进场加、出场减 */
+  var stock = {};
+  DB.materials.forEach(function (m) {
+    var key = m.name + "｜" + m.spec + "｜" + m.unit;
+    if (!stock[key]) stock[key] = { name: m.name, spec: m.spec, unit: m.unit, qty: 0 };
+    if (m.inOut === "进场" && m.accept !== "不合格") stock[key].qty += m.qty;
+    if (m.inOut.indexOf("出场") === 0) stock[key].qty -= m.qty;
+  });
+  var keys = Object.keys(stock);
+  $("stockList").innerHTML = keys.length
+    ? '<table><tr><th>材料</th><th>规格</th><th>库存数量</th><th>单位</th></tr>' +
+      keys.map(function (k) {
+        return "<tr><td>" + esc(stock[k].name) + "</td><td>" + esc(stock[k].spec) +
+          "</td><td>" + esc(stock[k].qty) + "</td><td>" + esc(stock[k].unit) + "</td></tr>";
+      }).join("") + "</table>"
+    : '<p class="empty">暂无库存。</p>';
+
+  var f = ($("mtFilter").value || "").trim();
+  var rows = DB.materials.slice().sort(byDateDesc).filter(function (m) {
+    return !f || (m.name + m.supplier).indexOf(f) >= 0;
+  });
+  if (!rows.length) { $("materialsList").innerHTML = '<p class="empty">还没有材料记录。</p>'; return; }
+  var h = '<table><tr><th>日期</th><th>进出场</th><th>材料</th><th>规格</th><th>数量</th><th>供货商</th><th>验收</th><th>备注</th><th>操作</th></tr>';
+  rows.forEach(function (m) {
+    var bad = m.accept === "不合格";
+    h += '<tr' + (bad ? ' class="overdue"' : "") + "><td>" + esc(m.date) + "</td><td>" + esc(m.inOut) +
+      "</td><td>" + esc(m.name) + "</td><td>" + esc(m.spec) + "</td><td>" + esc(m.qty) + " " + esc(m.unit) +
+      "</td><td>" + esc(m.supplier) + '</td><td><span class="tag ' + (bad ? "red" : (m.accept === "合格" ? "green" : "gray")) +
+      '">' + esc(m.accept) + "</span></td><td>" + esc(m.note) +
+      '</td><td><button class="btn red small" onclick="delItem(\'materials\',\'' + m.id + "')\">删除</button></td></tr>";
+  });
+  $("materialsList").innerHTML = h + "</table>";
+}
+
+/* ==========================================================================
+   10 设计变更与签证
+   ========================================================================== */
+function addChange(e) {
+  e.preventDefault();
+  DB.changes.push({
+    id: uid(), date: val("cgDate"), no: val("cgNo"), type: val("cgType"),
+    content: val("cgContent"), days: Number(val("cgDays") || 0),
+    cost: Number(val("cgCost") || 0), status: val("cgStatus")
+  });
+  saveDB(); renderAll();
+  e.target.reset(); $("cgDate").value = todayStr();
+  alert("变更 / 签证已保存。");
+}
+function renderChanges() {
+  var fs = $("cgFilterStatus").value;
+  var rows = DB.changes.slice().sort(byDateDesc).filter(function (c) { return !fs || c.status === fs; });
+  var totDays = rows.reduce(function (s, c) { return s + (c.days || 0); }, 0);
+  var totCost = rows.reduce(function (s, c) { return s + (c.cost || 0); }, 0);
+  var h = rows.length
+    ? '<p class="hint">当前筛选合计：影响工期 ' + totDays + ' 天，影响费用 ' + totCost + ' 元。</p>'
+    : "";
+  if (!rows.length) { $("changesList").innerHTML = '<p class="empty">还没有变更 / 签证记录。</p>'; return; }
+  h += '<table><tr><th>日期</th><th>编号</th><th>类型</th><th>内容</th><th>影响工期</th><th>影响费用</th><th>审批状态</th><th>操作</th></tr>';
+  rows.forEach(function (c) {
+    h += "<tr><td>" + esc(c.date) + "</td><td>" + esc(c.no) + "</td><td>" + esc(c.type) +
+      "</td><td>" + esc(c.content) + "</td><td>" + esc(c.days) + " 天</td><td>" + esc(c.cost) +
+      ' 元</td><td><span class="tag ' + (c.status === "已批准" ? "green" : (c.status === "已驳回" ? "red" : "orange")) +
+      '">' + esc(c.status) + '</span></td><td><button class="btn red small" onclick="delItem(\'changes\',\'' + c.id + "')\">删除</button></td></tr>";
+  });
+  $("changesList").innerHTML = h + "</table>";
+}
+
+/* ==========================================================================
+   11 隐蔽工程验收：签字板（鼠标 / 手指都能写）+ 现场照片
+   ========================================================================== */
+var signDrawn = false;
+function initSignPad() {
+  var pad = $("signPad"), ctx = pad.getContext("2d"), drawing = false;
+  ctx.lineWidth = 2; ctx.strokeStyle = "#111"; ctx.lineCap = "round";
+  function pos(e) {
+    var r = pad.getBoundingClientRect();
+    var t = e.touches ? e.touches[0] : e;
+    return { x: t.clientX - r.left, y: t.clientY - r.top };
+  }
+  pad.addEventListener("mousedown", function (e) { drawing = true; var p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+  pad.addEventListener("mousemove", function (e) { if (!drawing) return; var p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); signDrawn = true; });
+  pad.addEventListener("mouseup", function () { drawing = false; });
+  pad.addEventListener("touchstart", function (e) { e.preventDefault(); drawing = true; var p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }, { passive: false });
+  pad.addEventListener("touchmove", function (e) { e.preventDefault(); if (!drawing) return; var p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); signDrawn = true; }, { passive: false });
+  pad.addEventListener("touchend", function () { drawing = false; });
+}
+function clearSign() {
+  var pad = $("signPad");
+  pad.getContext("2d").clearRect(0, 0, pad.width, pad.height);
+  signDrawn = false;
+}
+/* 读图片文件 -> 压缩到最长边 1280 -> 返回 dataURL；不选文件时返回空 */
+function readImageFile(file, cb) {
+  if (!file) { cb(""); return; }
+  var img = new Image();
+  var url = URL.createObjectURL(file);
+  img.onload = function () {
+    var max = 1280, w = img.width, h = img.height;
+    if (w > max || h > max) { var k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+    var cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    cv.getContext("2d").drawImage(img, 0, 0, w, h);
+    URL.revokeObjectURL(url);
+    cb(cv.toDataURL("image/jpeg", 0.85));
+  };
+  img.onerror = function () { URL.revokeObjectURL(url); alert("照片读取失败，请换一张。"); cb(""); };
+  img.src = url;
+}
+function addConcealed(e) {
+  e.preventDefault();
+  if (!signDrawn) { alert("请先在签字框里签字，再保存。"); return; }
+  var sign = $("signPad").toDataURL("image/png");
+  readImageFile(($("ccPhoto").files || [])[0], function (photo) {
+    DB.concealed.push({
+      id: uid(), date: val("ccDate"), part: val("ccPart"), inspector: val("ccInspector"),
+      result: val("ccResult"), content: val("ccContent"), photo: photo, sign: sign
+    });
+    saveDB(); renderAll();
+    e.target.reset(); clearSign(); $("ccDate").value = todayStr();
+    alert("隐蔽验收已保存，签字与照片已留底。");
+  });
+}
+function renderConcealed() {
+  var rows = DB.concealed.slice().sort(byDateDesc);
+  if (!rows.length) { $("concealedList").innerHTML = '<p class="empty">还没有隐蔽验收记录。</p>'; return; }
+  var h = '<table><tr><th>验收日期</th><th>隐蔽部位</th><th>验收内容</th><th>验收人</th><th>结果</th><th>现场照片</th><th>签字</th><th>操作</th></tr>';
+  rows.forEach(function (c) {
+    var bad = c.result.indexOf("不合格") === 0;
+    h += '<tr' + (bad ? ' class="overdue"' : "") + "><td>" + esc(c.date) + "</td><td>" + esc(c.part) +
+      "</td><td>" + esc(c.content) + "</td><td>" + esc(c.inspector) +
+      '</td><td><span class="tag ' + (bad ? "red" : "green") + '">' + esc(c.result) + "</span></td><td>" +
+      (c.photo ? '<img class="thumb" src="' + c.photo + '" alt="现场照片">' : "—") + "</td><td>" +
+      (c.sign ? '<img class="thumb" src="' + c.sign + '" alt="签字">' : "—") +
+      '</td><td><button class="btn red small" onclick="delItem(\'concealed\',\'' + c.id + "')\">删除</button></td></tr>";
+  });
+  $("concealedList").innerHTML = h + "</table>";
+}
+
+/* ==========================================================================
+   12 影像资料：上传时用 canvas 画上“日期 + 部位 + 时间”水印
+   ========================================================================== */
+function addPhoto(e) {
+  e.preventDefault();
+  var file = ($("phFile").files || [])[0];
+  if (!file) { alert("请先选择照片。"); return; }
+  var date = val("phDate"), part = val("phPart"), desc = val("phDesc");
+  var img = new Image();
+  var url = URL.createObjectURL(file);
+  img.onload = function () {
+    var max = 1280, w = img.width, h = img.height;
+    if (w > max || h > max) { var k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+    var cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    var ctx = cv.getContext("2d");
+    ctx.drawImage(img, 0, 0, w, h);
+    /* 时间水印：右下角黑底白字 */
+    var mark = date + "  " + part + "  " + new Date().toLocaleTimeString("zh-CN", { hour12: false });
+    ctx.font = "bold " + Math.max(18, Math.round(w / 32)) + "px sans-serif";
+    var tw = ctx.measureText(mark).width;
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.fillRect(w - tw - 24, h - 52, tw + 16, 40);
+    ctx.fillStyle = "#fff";
+    ctx.fillText(mark, w - tw - 16, h - 22);
+    URL.revokeObjectURL(url);
+    DB.photos.push({ id: uid(), date: date, part: part, desc: desc, img: cv.toDataURL("image/jpeg", 0.85) });
+    saveDB(); renderAll();
+    e.target.reset(); $("phDate").value = todayStr();
+    alert("照片已上传，时间水印已加上。");
+  };
+  img.onerror = function () { URL.revokeObjectURL(url); alert("照片读取失败，请换一张。"); };
+  img.src = url;
+}
+function renderPhotos() {
+  var fp = ($("phFilterPart").value || "").trim();
+  var fd = $("phFilterDate").value;
+  var rows = DB.photos.slice().sort(byDateDesc).filter(function (p) {
+    return (!fp || p.part.indexOf(fp) >= 0) && (!fd || p.date === fd);
+  });
+  $("photoCount").textContent = "共 " + DB.photos.length + " 张，当前显示 " + rows.length + " 张（按日期倒序，同一部位即为进度对比）。";
+  if (!rows.length) { $("photosList").innerHTML = '<p class="empty">还没有照片。</p>'; return; }
+  $("photosList").innerHTML = rows.map(function (p) {
+    return '<div class="photo-item"><img src="' + p.img + '" alt="现场照片"><div><b>' + esc(p.date) +
+      "</b>　" + esc(p.part) + "</div><div>" + esc(p.desc) + '</div><button class="btn red small" onclick="delItem(\'photos\',\'' +
+      p.id + "')\">删除</button></div>";
+  }).join("");
+}
+
+/* ==========================================================================
+   13 分包单位管理
+   ========================================================================== */
+function addSub(e) {
+  e.preventDefault();
+  DB.subs.push({
+    id: uid(), name: val("sbName"), head: val("sbHead"), phone: val("sbPhone"),
+    entry: val("sbEntry"), scope: val("sbScope"), progress: val("sbProgress"), note: val("sbNote")
+  });
+  saveDB(); renderAll();
+  e.target.reset(); $("sbEntry").value = todayStr();
+  alert("分包单位已保存。");
+}
+function renderSubs() {
+  var rows = DB.subs.slice().sort(function (a, b) { return (b.entry || "").localeCompare(a.entry || ""); });
+  if (!rows.length) { $("subsList").innerHTML = '<p class="empty">还没有分包单位。</p>'; return; }
+  var h = '<table><tr><th>分包单位</th><th>负责人</th><th>电话</th><th>进场时间</th><th>负责内容</th><th>完成情况</th><th>备注</th><th>操作</th></tr>';
+  rows.forEach(function (s) {
+    h += "<tr><td>" + esc(s.name) + "</td><td>" + esc(s.head) + "</td><td>" + esc(s.phone) +
+      "</td><td>" + esc(s.entry) + "</td><td>" + esc(s.scope) +
+      '</td><td><span class="tag ' + (s.progress === "已完成" ? "green" : (s.progress === "已退场" ? "gray" : "blue")) +
+      '">' + esc(s.progress) + "</span></td><td>" + esc(s.note) +
+      '</td><td><button class="btn red small" onclick="delItem(\'subs\',\'' + s.id + "')\">删除</button></td></tr>";
+  });
+  $("subsList").innerHTML = h + "</table>";
+}
+
+/* ==========================================================================
+   14 天气停工记录
+   ========================================================================== */
+function addWeather(e) {
+  e.preventDefault();
+  DB.weather.push({
+    id: uid(), date: val("wtDate"), type: val("wtType"),
+    days: Number(val("wtDays")), full: val("wtFull"), reason: val("wtReason")
+  });
+  saveDB(); renderAll();
+  e.target.reset(); $("wtDate").value = todayStr();
+  alert("停工记录已保存，停工天数已计入工期影响。");
+}
+function renderWeather() {
+  var rows = DB.weather.slice().sort(byDateDesc);
+  var total = rows.reduce(function (s, w) { return s + (w.days || 0); }, 0);
+  var h = rows.length ? "<p class='hint'>累计停工 " + total + " 天。</p>" : "";
+  if (!rows.length) { $("weatherList").innerHTML = '<p class="empty">还没有停工记录。</p>'; return; }
+  h += '<table><tr><th>日期</th><th>天气情况</th><th>停工天数</th><th>是否全天</th><th>停工原因</th><th>操作</th></tr>';
+  rows.forEach(function (w) {
+    h += "<tr><td>" + esc(w.date) + "</td><td>" + esc(w.type) + "</td><td>" + esc(w.days) +
+      "</td><td>" + esc(w.full) + "</td><td>" + esc(w.reason) +
+      '</td><td><button class="btn red small" onclick="delItem(\'weather\',\'' + w.id + "')\">删除</button></td></tr>";
+  });
+  $("weatherList").innerHTML = h + "</table>";
+}
+
+/* ==========================================================================
+   15 安全事故登记
+   ========================================================================== */
+function addAccident(e) {
+  e.preventDefault();
+  DB.accidents.push({
+    id: uid(), date: val("acDate"), title: val("acTitle"), level: val("acLevel"),
+    person: val("acPerson"), status: val("acStatus"),
+    desc: val("acDesc"), handling: val("acHandling")
+  });
+  saveDB(); renderAll();
+  e.target.reset(); $("acDate").value = todayStr();
+  alert("事故记录已保存。" + (val("acStatus") !== "已处理" ? "未处理完的已在总览标红提醒。" : ""));
+}
+function setAccidentStatus(id, status) {
+  var a = DB.accidents.find(function (r) { return r.id === id; });
+  if (!a) return;
+  a.status = status; saveDB(); renderAll();
+}
+function renderAccidents() {
+  var rows = DB.accidents.slice().sort(byDateDesc);
+  if (!rows.length) { $("accidentsList").innerHTML = '<p class="empty">还没有事故记录。</p>'; return; }
+  var h = '<table><tr><th>发生日期</th><th>事故 / 隐患</th><th>等级</th><th>事故经过</th><th>责任人</th><th>处理结果</th><th>状态</th><th>操作</th></tr>';
+  rows.forEach(function (a) {
+    var open = a.status !== "已处理";
+    var btns = ["未处理", "处理中", "已处理"].filter(function (s) { return s !== a.status; }).map(function (s) {
+      return '<button class="btn small" onclick="setAccidentStatus(\'' + a.id + "','" + s + "')\">" + s + "</button>";
+    }).join(" ");
+    h += '<tr' + (open ? ' class="overdue"' : "") + "><td>" + esc(a.date) + "</td><td>" + esc(a.title) +
+      "</td><td>" + esc(a.level) + "</td><td>" + esc(a.desc) + "</td><td>" + esc(a.person) +
+      "</td><td>" + esc(a.handling) + '</td><td><span class="tag ' + (open ? "red" : "green") + '">' + esc(a.status) +
+      '</span></td><td style="white-space:nowrap">' + btns +
+      '<br><button class="btn red small" onclick="delItem(\'accidents\',\'' + a.id + "')\">删除</button></td></tr>";
+  });
+  $("accidentsList").innerHTML = h + "</table>";
+}
+
+/* ==========================================================================
+   8 报表汇总：按起止日期汇总全部数据；导出 CSV；打印
+   ========================================================================== */
+var lastReport = null;   /* 最近一次生成的报表数据，供导出 CSV 用 */
+function setReportRange(kind) {
+  var now = new Date(), from, to = todayStr();
+  if (kind === "week") {   /* 本周：周一到今天 */
+    var d = new Date(now); var day = d.getDay() || 7;
+    d.setDate(d.getDate() - (day - 1));
+    from = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  } else {                 /* 本月：1 号到今天 */
+    from = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-01";
+  }
+  $("rpFrom").value = from; $("rpTo").value = to;
+}
+function inRange(date, from, to) { return (!from || date >= from) && (!to || date <= to); }
+function genReport() {
+  var from = $("rpFrom").value, to = $("rpTo").value;
+  if (!from || !to || from > to) { alert("请先选好起止日期（开始不能晚于结束）。"); return; }
+  var pg = DB.progress.filter(function (r) { return inRange(r.date, from, to); });
+  var lb = DB.labor.filter(function (r) { return inRange(r.date, from, to); });
+  var ck = DB.checks.filter(function (r) { return inRange(r.date, from, to); });
+  var is = DB.issues.filter(function (r) { return inRange(r.date, from, to); });
+  var mt = DB.materials.filter(function (r) { return inRange(r.date, from, to); });
+  var cg = DB.changes.filter(function (r) { return inRange(r.date, from, to); });
+  var wt = DB.weather.filter(function (r) { return inRange(r.date, from, to); });
+  var ac = DB.accidents.filter(function (r) { return inRange(r.date, from, to); });
+  var cc = DB.concealed.filter(function (r) { return inRange(r.date, from, to); });
+
+  var workers = lb.reduce(function (s, r) { return s + (r.workers || 0); }, 0);
+  var shifts = lb.reduce(function (s, r) { return s + sumShifts(r.machines).total; }, 0);
+  var lagN = pg.filter(isLag).length;
+  var avgActual = pg.length ? Math.round(pg.reduce(function (s, r) { return s + Number(r.actual || 0); }, 0) / pg.length) : 0;
+  var ckPass = ck.filter(function (c) { return c.result === "合格"; }).length;
+  var isClosed = is.filter(function (r) { return r.status === "已闭环"; }).length;
+  var isOver = is.filter(isOverdue).length;
+  var stopDays = wt.reduce(function (s, w) { return s + (w.days || 0); }, 0);
+  var cgDays = cg.reduce(function (s, c) { return s + (c.days || 0); }, 0);
+  var cgCost = cg.reduce(function (s, c) { return s + (c.cost || 0); }, 0);
+
+  lastReport = { from: from, to: to, rows: [
+    ["进度记录", pg.length + " 条", "平均实际完成 " + avgActual + "%，滞后 " + lagN + " 条"],
+    ["人员投入", lb.length + " 天", "累计进场 " + workers + " 人次"],
+    ["机械台班", lb.length + " 天", "累计 " + shifts + " 台班"],
+    ["质量安全检查", ck.length + " 次", "合格 " + ckPass + " 次，不合格 " + (ck.length - ckPass) + " 次"],
+    ["问题整改", is.length + " 单", "已闭环 " + isClosed + " 单，超期未改 " + isOver + " 单"],
+    ["材料进出场", mt.length + " 条", "其中验收不合格 " + mt.filter(function (m) { return m.accept === "不合格"; }).length + " 条"],
+    ["设计变更与签证", cg.length + " 条", "影响工期 " + cgDays + " 天，影响费用 " + cgCost + " 元"],
+    ["隐蔽工程验收", cc.length + " 次", "不合格 " + cc.filter(function (c) { return c.result.indexOf("不合格") === 0; }).length + " 次"],
+    ["天气停工", wt.length + " 次", "累计停工 " + stopDays + " 天"],
+    ["安全事故", ac.length + " 起", "未处理 " + ac.filter(function (a) { return a.status !== "已处理"; }).length + " 起"]
+  ]};
+
+  var h = "<h3>" + esc(DB.project) + "　报表（" + esc(from) + " 至 " + esc(to) + "）</h3>" +
+    '<table><tr><th>项目</th><th>数量</th><th>说明</th></tr>' +
+    lastReport.rows.map(function (r) {
+      return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td><td>" + esc(r[2]) + "</td></tr>";
+    }).join("") + "</table>" +
+    '<p class="hint">报表生成时间：' + new Date().toLocaleString("zh-CN") +
+    '。点“导出报表 CSV”可保存为表格文件，点“打印报表”可打印或存为 PDF。</p>';
+  $("reportOut").innerHTML = h;
+}
+function exportReportCSV() {
+  if (!lastReport) { alert("请先点“生成报表”。"); return; }
+  var lines = ["项目,数量,说明"];
+  lastReport.rows.forEach(function (r) { lines.push(r.map(csvCell).join(",")); });
+  downloadText(lines.join("\n"), "报表_" + lastReport.from + "_" + lastReport.to + ".csv");
+}
+
+/* ==========================================================================
+   导出：CSV（单个功能）/ JSON（全部备份）/ 导入 / 清空
+   ========================================================================== */
+function csvCell(v) {   /* CSV 单元格：含逗号或引号时加引号转义 */
+  var s = String(v === undefined || v === null ? "" : v).replace(/\n/g, "；");
+  return /[",]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function downloadText(text, filename) {
+  var blob = new Blob(["\uFEFF" + text], { type: "text/plain;charset=utf-8" });  /* \uFEFF 让 Excel 正确认中文 */
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+/* 各功能导出的列定义：表头 + 取值函数 */
+var EXPORT_COLS = {
+  progress: [["日期", "date"], ["施工部位", "part"], ["完成内容", "content"], ["计划%", "planned"], ["实际%", "actual"], ["备注", "note"]],
+  labor: [["日期", "date"], ["进场人数", "workers"], ["工种与人数", "trades"], ["机械与台班", "machines"], ["备注", "note"]],
+  checks: [["日期", "date"], ["类型", "type"], ["部位", "part"], ["检查人", "inspector"], ["结果", "result"], ["平均分", "avg"], ["备注", "note"]],
+  issues: [["发现日期", "date"], ["部位", "part"], ["问题描述", "title"], ["等级", "level"], ["责任人", "person"], ["整改期限", "deadline"], ["状态", "status"]],
+  logs: [["日期", "date"], ["天气", "weather"], ["日志内容", "content"], ["备注", "note"]],
+  materials: [["日期", "date"], ["进出场", "inOut"], ["材料", "name"], ["规格", "spec"], ["数量", "qty"], ["单位", "unit"], ["供货商", "supplier"], ["验收", "accept"], ["备注", "note"]],
+  changes: [["日期", "date"], ["编号", "no"], ["类型", "type"], ["内容", "content"], ["影响工期(天)", "days"], ["影响费用(元)", "cost"], ["审批状态", "status"]],
+  weather: [["日期", "date"], ["天气情况", "type"], ["停工天数", "days"], ["是否全天", "full"], ["停工原因", "reason"]],
+  accidents: [["发生日期", "date"], ["事故/隐患", "title"], ["等级", "level"], ["事故经过", "desc"], ["责任人", "person"], ["处理结果", "handling"], ["状态", "status"]]
+};
+function exportCSV(coll) {
+  var cols = EXPORT_COLS[coll];
+  if (!cols) { alert("该功能暂不支持 CSV 导出，请用“数据管理”导出全部备份。"); return; }
+  var rows = DB[coll].slice().sort(byDateDesc);
+  if (!rows.length) { alert("没有可导出的数据。"); return; }
+  var lines = [cols.map(function (c) { return c[0]; }).join(",")];
+  rows.forEach(function (r) {
+    lines.push(cols.map(function (c) { return csvCell(r[c[1]]); }).join(","));
+  });
+  downloadText(lines.join("\n"), coll + "_" + todayStr() + ".csv");
+  alert("已导出 " + rows.length + " 条记录。");
+}
+function exportAllJSON() {
+  downloadText(JSON.stringify(DB, null, 2), "施工管理工具_备份_" + todayStr() + ".json");
+  alert("全部数据已导出为备份文件，请妥善保存。");
+}
+function importJSON(e) {
+  var file = e.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    try {
+      var d = JSON.parse(reader.result);
+      if (!d || typeof d !== "object" || !Array.isArray(d.progress)) throw new Error("格式不对");
+      if (!confirm("导入将覆盖当前全部数据，确定吗？（建议先导出备份）")) return;
+      DB = d; saveDB(); renderAll();
+      alert("备份已导入。");
+    } catch (err) { alert("导入失败：不是有效的备份文件。"); }
+    e.target.value = "";
+  };
+  reader.readAsText(file);
+}
+function clearAll() {
+  if (!confirm("确定清空全部数据吗？此操作不可恢复！请先导出备份。")) return;
+  if (!confirm("再确认一次：真的要清空吗？")) return;
+  DB = emptyDB(); saveDB(); renderAll();
+  alert("已清空。");
+}
+function saveProject(e) {
+  e.preventDefault();
+  DB.project = val("pjName") || "某某工程项目";
+  saveDB(); renderAll();
+  alert("项目名称已保存。");
+}
+
+/* ==========================================================================
+   统一刷新 + 初始化
+   ========================================================================== */
+function renderAll() {
+  $("projName").textContent = DB.project;
+  $("pjName").value = DB.project;
+  renderDash(); renderProgress(); renderLabor(); renderChecks(); renderIssues();
+  renderLogs(); renderMaterials(); renderChanges(); renderConcealed(); renderPhotos();
+  renderSubs(); renderWeather(); renderAccidents();
+  try {
+    var bytes = (localStorage.getItem(LS_KEY) || "").length;
+    $("storageInfo").textContent = "当前已用浏览器存储约 " + (bytes / 1024).toFixed(1) +
+      " KB（照片占大头；照片太多会存不下，重要照片请另外存档）。";
+  } catch (e) { /* 忽略 */ }
+}
+
+DB = loadDB();
+$("todayStr").textContent = todayStr();
+/* 各日期框默认填今天 */
+["pgDate", "lbDate", "ckDate", "isDate", "lgDate", "mtDate", "cgDate", "ccDate",
+ "phDate", "sbEntry", "wtDate", "acDate"].forEach(function (id) { $(id).value = todayStr(); });
+setCheckTemplate();
+initSignPad();
+setReportRange("week");
+renderAll();
+</script>
+</body>
+</html>
