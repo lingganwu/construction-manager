@@ -1,6 +1,6 @@
 # 施工管理工具 — Windows 桌面版 + Android App
 
-施工管理工具 v1.0（单文件网页应用）的打包工程：Windows exe 用 Electron 打包，
+施工管理工具 v1.1.1（单文件网页应用）的打包工程：Windows exe 用 Electron 打包，
 Android App 用 Capacitor 打包，两个平台都由 GitHub Actions 自动构建。
 
 - 应用名：施工管理
@@ -12,7 +12,7 @@ Android App 用 Capacitor 打包，两个平台都由 GitHub Actions 自动构�
 
 | 文件 | 说明 |
 |---|---|
-| `construction-manager-v1.html` | 工具本体（已交的 v1.0 单文件应用，未改动；Electron 直接加载它） |
+| `construction-manager-v1.html` | 工具本体（v1.1.1 单文件应用；Electron 直接加载它） |
 | `construction-manager-manual-v1.md` | 随附的用户手册 |
 | `package.json` | 依赖 + 构建脚本 + electron-builder 配置（只打 Windows x64） |
 | `main.js` | Electron 主进程：加载同目录 html，窗口 1280×800，可最大化 |
@@ -43,8 +43,8 @@ npm start
 
 产物在 `dist/` 目录：
 
-- `施工管理-1.0.0-setup-x64.exe` —— 安装包（NSIS，可选安装目录、桌面快捷方式）
-- `施工管理-1.0.0-portable-x64.exe` —— 绿色免安装版，双击即用
+- `施工管理-1.1.1-setup-x64.exe` —— 安装包（NSIS，可选安装目录、桌面快捷方式）
+- `施工管理-1.1.1-portable-x64.exe` —— 绿色免安装版，双击即用
 
 注意：Windows 安装包（NSIS）只能在 Windows 上打；在 Linux/Mac 上跑
 `electron-builder --win` 会因缺少 wine 而失败，属正常现象，以 GitHub Actions
@@ -72,8 +72,8 @@ cd android && ./gradlew assembleDebug   # Windows 上用 gradlew.bat
 3. 也可以打 tag 自动构建并发 Release：
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.1
+git push origin v1.1.1
 ```
 
 ## 产物在哪里下载

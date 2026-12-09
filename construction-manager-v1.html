@@ -3,9 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>施工管理工具</title>
+<title>施工管理工具 v1.1.1</title>
 <!--
-  施工管理工具 v1.0（单文件网页应用）
+  施工管理工具 v1.1.1（单文件网页应用，UI 改版）
+  v1.1.1：修复甘特图今天标签重复、检查项文本框首行截断、演示平均分、
+        日期框格式、工种换行、导出提示与产值原样显示共 6 处缺陷。
+  v1.1：左侧模块导航、首页 KPI 数据看板、WBS 分解与甘特图、
+        项目基本信息、项目总控、工作台、设备台账；首次打开预置演示数据。
   ============================================================
   用途：施工现场日常管理，之后用于办理软件著作权。
   打开方式：用浏览器直接打开本文件即可使用，无需安装、无需联网。
@@ -20,118 +24,316 @@
   技术：纯 HTML + CSS + JavaScript，无任何外部依赖。
 -->
 <style>
-  /* ---------- 基础样式：干净清楚，大字大按钮，现场的人能看懂 ---------- */
+  /* v1.1 专业施工项目管理软件风格：左栏导航 + 顶栏 + 内容卡片 */
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-         background: #f2f4f7; color: #222; font-size: 16px; line-height: 1.6; }
-  header { background: #1f4e79; color: #fff; padding: 16px 20px; }
-  header h1 { margin: 0; font-size: 26px; }
-  header p { margin: 4px 0 0; color: #cfe0ef; font-size: 14px; }
-  .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
-  /* 顶部导航：功能分区，一眼找到 */
-  nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
-  nav button { padding: 10px 14px; font-size: 15px; border: 1px solid #1f4e79;
-               background: #fff; color: #1f4e79; border-radius: 6px; cursor: pointer; }
-  nav button.active { background: #1f4e79; color: #fff; }
-  nav button .badge { display: inline-block; min-width: 20px; padding: 0 5px;
-               margin-left: 4px; background: #d93025; color: #fff; border-radius: 10px;
-               font-size: 12px; line-height: 20px; text-align: center; }
-  section.panel { display: none; background: #fff; border-radius: 8px;
-               padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-  section.panel.show { display: block; }
-  h2 { margin: 0 0 12px; font-size: 20px; color: #1f4e79;
-       border-left: 5px solid #1f4e79; padding-left: 10px; }
-  h3 { font-size: 17px; margin: 18px 0 8px; color: #333; }
-  .hint { color: #666; font-size: 14px; margin: 0 0 12px; }
-  /* 表单：每行一个字段，标签在上，输入框够大 */
-  form.f { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-           gap: 10px 14px; margin-bottom: 14px; }
-  form.f label { display: block; font-size: 14px; color: #444; margin-bottom: 3px; }
-  form.f label b { color: #d93025; }
-  form.f input, form.f select, form.f textarea {
-           width: 100%; padding: 9px 10px; font-size: 15px;
-           border: 1px solid #bbb; border-radius: 5px; background: #fff; }
-  form.f textarea { grid-column: 1 / -1; min-height: 64px; resize: vertical; }
-  form.f .full { grid-column: 1 / -1; }
-  .btn { padding: 10px 20px; font-size: 16px; border: none; border-radius: 6px;
-         cursor: pointer; background: #1f4e79; color: #fff; }
-  .btn.green { background: #2e7d32; }
-  .btn.red { background: #d93025; }
-  .btn.gray { background: #888; }
-  .btn.small { padding: 4px 10px; font-size: 13px; margin: 1px 2px; }
-  /* 表格：行与行分明，超期整行标红 */
-  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 6px; }
-  th, td { border: 1px solid #ddd; padding: 7px 8px; text-align: left; vertical-align: top; }
-  th { background: #eaf0f6; color: #1f4e79; white-space: nowrap; }
-  tr.overdue { background: #fdecea; }          /* 超期 / 滞后 / 隐患：整行标红 */
-  tr.overdue td:first-child { border-left: 4px solid #d93025; }
-  .tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; color: #fff; }
-  .tag.red { background: #d93025; } .tag.green { background: #2e7d32; }
-  .tag.orange { background: #e8710a; } .tag.gray { background: #888; }
-  .tag.blue { background: #1f4e79; }
-  /* 总览卡片 */
-  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-  .card { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #fafbfc; }
-  .card.alert { border-color: #d93025; background: #fdecea; }
-  .card .num { font-size: 30px; font-weight: bold; color: #1f4e79; }
-  .card.alert .num { color: #d93025; }
-  .card .lbl { font-size: 14px; color: #555; }
-  .alert-list { margin: 10px 0 0; padding-left: 20px; }
-  .alert-list li { color: #b3261e; margin: 4px 0; }
-  .alert-list li.ok { color: #2e7d32; }
-  .thumb { width: 120px; height: 90px; object-fit: cover; border: 1px solid #ccc; border-radius: 4px; }
-  .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
-  .photo-item { border: 1px solid #ddd; border-radius: 6px; padding: 8px; font-size: 13px; }
-  .photo-item img { width: 100%; height: 130px; object-fit: cover; border-radius: 4px; }
-  #signPad { border: 1px solid #999; border-radius: 4px; background: #fff;
-             touch-action: none; cursor: crosshair; }
-  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
-  .toolbar input, .toolbar select { padding: 7px 9px; font-size: 14px; border: 1px solid #bbb; border-radius: 5px; }
-  .empty { color: #888; font-size: 14px; padding: 10px 0; }
-  footer { text-align: center; color: #888; font-size: 13px; padding: 18px 0 30px; }
-  /* 打印：只打报表内容，不打导航和按钮 */
+  body { margin:0; font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+         background:#eef1f5; color:#1c2733; font-size:14px; line-height:1.55; }
+  .app { display:flex; min-height:100vh; }
+  /* 左侧栏 */
+  .sidebar { width:224px; flex:0 0 224px; background:#10283f; color:#c9d6e4;
+             display:flex; flex-direction:column; position:sticky; top:0; height:100vh; }
+  .brand { padding:18px 18px 14px; border-bottom:1px solid rgba(255,255,255,.12); }
+  .brand .t { color:#fff; font-size:19px; font-weight:700; letter-spacing:.5px; }
+  .brand .s { font-size:12px; color:#8fa8bf; margin-top:3px; }
+  #mainNav { flex:1; overflow-y:auto; padding:10px 0; }
+  #mainNav button { display:flex; align-items:center; gap:10px; width:100%; text-align:left;
+    background:none; border:none; border-left:3px solid transparent; color:#c9d6e4;
+    padding:10px 18px; font-size:14.5px; cursor:pointer; font-family:inherit; }
+  #mainNav button:hover { background:rgba(255,255,255,.07); color:#fff; }
+  #mainNav button.active { background:#1b4f82; border-left-color:#f0a13a; color:#fff; font-weight:700; }
+  #mainNav .ic { width:22px; height:22px; flex:0 0 22px; border:1px solid rgba(255,255,255,.35);
+    border-radius:5px; font-size:11px; display:flex; align-items:center; justify-content:center; color:#dce8f2; }
+  #mainNav button.active .ic { background:#f0a13a; border-color:#f0a13a; color:#10283f; font-weight:700; }
+  #mainNav .badge { margin-left:auto; min-width:20px; padding:0 5px; background:#d93025; color:#fff;
+    border-radius:10px; font-size:12px; line-height:20px; text-align:center; }
+  .side-foot { padding:12px 18px; font-size:12px; color:#7e97ad; border-top:1px solid rgba(255,255,255,.12); }
+  /* 主区域 */
+  .main { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .topbar { background:#fff; border-bottom:1px solid #dbe2ea; padding:12px 24px;
+    display:flex; align-items:center; gap:16px; flex-wrap:wrap; position:sticky; top:0; z-index:5; }
+  .topbar .crumb { font-size:13px; color:#6b7a89; }
+  .topbar .proj { font-size:17px; font-weight:700; color:#10283f; }
+  .topbar .meta { margin-left:auto; font-size:13px; color:#6b7a89; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  .demo-badge { background:#fff4e0; color:#9a5b00; border:1px solid #f0c27a; border-radius:4px; padding:1px 8px; font-size:12px; }
+  .wrap { padding:18px 24px 8px; max-width:1440px; width:100%; margin:0 auto; }
+  /* 模块内子导航 */
+  #subNav { display:none; gap:2px; margin-bottom:14px; border-bottom:2px solid #dbe2ea; flex-wrap:wrap; }
+  #subNav.show { display:flex; }
+  #subNav button { background:none; border:none; border-bottom:2px solid transparent; margin-bottom:-2px;
+    padding:8px 14px; font-size:14px; color:#4a5a6a; cursor:pointer; font-family:inherit; }
+  #subNav button:hover { color:#1b4f82; }
+  #subNav button.active { color:#1b4f82; font-weight:700; border-bottom-color:#f0a13a; }
+  section.panel { display:none; background:#fff; border:1px solid #dbe2ea; border-radius:10px;
+    padding:20px 22px; margin-bottom:16px; }
+  section.panel.show { display:block; }
+  h2 { margin:0 0 6px; font-size:19px; color:#10283f; }
+  h3 { font-size:15.5px; margin:20px 0 8px; color:#10283f; }
+  .hint { color:#6b7a89; font-size:13px; margin:0 0 14px; }
+  form.f { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px 16px; margin-bottom:14px;
+    background:#f7f9fb; border:1px solid #e3eaf1; border-radius:8px; padding:16px; }
+  form.f label { display:block; font-size:13px; color:#43566a; margin-bottom:4px; font-weight:600; }
+  form.f label b { color:#d93025; }
+  form.f input, form.f select, form.f textarea { width:100%; padding:8px 10px; font-size:14px;
+    border:1px solid #c3cfdb; border-radius:5px; background:#fff; font-family:inherit; }
+  form.f input:focus, form.f select:focus, form.f textarea:focus { outline:2px solid #bcd4ea; border-color:#1b4f82; }
+  form.f textarea { grid-column:1/-1; min-height:60px; resize:vertical; line-height:1.6; }
+  #ckItemsText { min-height:132px; padding:10px; }
+  td.multiline { white-space:pre-line; }
+  .date-wrap { display:flex; gap:6px; align-items:stretch; width:100%; }
+  .date-wrap input { flex:1; min-width:0; width:auto; }
+  .date-pick { flex:0 0 auto; padding:0 10px; background:#fff; color:#1b4f82;
+    border:1px solid #c3cfdb; border-radius:5px; cursor:pointer; font-family:inherit; font-size:13px; }
+  .date-pick:hover { background:#eef3f8; }
+  .toolbar .date-wrap { width:auto; } .toolbar .date-wrap input { width:150px; flex:none; }
+  .toolbar .date-wrap { display:inline-flex; width:auto; vertical-align:middle; }
+  .toolbar .date-wrap input { width:150px; flex:none; padding:7px 9px; font-size:13.5px;
+    border:1px solid #c3cfdb; border-radius:5px; font-family:inherit; }
+  #exportToast { position:fixed; right:18px; bottom:18px; z-index:50; display:none;
+    background:#237a3c; color:#fff; padding:12px 16px; border-radius:8px;
+    box-shadow:0 4px 16px rgba(0,0,0,.25); max-width:80vw; font-size:14px; }
+  form.f .full { grid-column:1/-1; }
+  .btn { padding:8px 18px; font-size:14px; border:1px solid #1b4f82; border-radius:5px;
+    cursor:pointer; background:#1b4f82; color:#fff; font-family:inherit; }
+  .btn:hover { background:#16406a; }
+  .btn.green { background:#237a3c; border-color:#237a3c; }
+  .btn.red { background:#fff; color:#c62828; border-color:#e0a3a3; }
+  .btn.red:hover { background:#fdecea; }
+  .btn.gray { background:#fff; color:#43566a; border-color:#c3cfdb; }
+  .btn.gray:hover { background:#eef3f8; }
+  .btn.small { padding:3px 10px; font-size:12.5px; margin:1px 2px; }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; margin-top:6px; }
+  th, td { border-bottom:1px solid #e3eaf1; padding:8px 9px; text-align:left; vertical-align:top; }
+  th { background:#eef3f8; color:#33526e; white-space:nowrap; font-weight:700; }
+  tbody tr:hover, table tr:hover { background:#f7fafc; }
+  tr.overdue { background:#fdf0ef; }
+  tr.overdue td:first-child { border-left:4px solid #d93025; }
+  .tag { display:inline-block; padding:1px 9px; border-radius:10px; font-size:12px; color:#fff; white-space:nowrap; }
+  .tag.red{background:#d93025}.tag.green{background:#237a3c}.tag.orange{background:#e8710a}
+  .tag.gray{background:#7a8896}.tag.blue{background:#1b4f82}
+  /* KPI 看板 */
+  .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; margin:14px 0 6px; }
+  .kpi { border:1px solid #dbe2ea; border-top:4px solid #1b4f82; border-radius:8px; padding:14px 16px; background:#fff; }
+  .kpi.warn { border-top-color:#d93025; background:#fff8f7; }
+  .kpi.amber { border-top-color:#f0a13a; }
+  .kpi .lbl { font-size:13px; color:#6b7a89; }
+  .kpi .num { font-size:30px; font-weight:800; color:#10283f; line-height:1.25; }
+  .kpi.warn .num { color:#c62828; }
+  .kpi .unit { font-size:14px; font-weight:600; color:#6b7a89; }
+  .kpi .sub { font-size:12px; color:#8496a8; margin-top:2px; }
+  .bar { height:9px; background:#e3eaf1; border-radius:5px; overflow:hidden; margin-top:8px; }
+  .bar i { display:block; height:100%; background:#237a3c; border-radius:5px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+  .card { border:1px solid #dbe2ea; border-radius:8px; padding:12px 14px; background:#f7f9fb; }
+  .card.alert { border-color:#e8a09c; background:#fdf0ef; }
+  .card .num { font-size:24px; font-weight:800; color:#1b4f82; }
+  .card.alert .num { color:#c62828; }
+  .card .lbl { font-size:13px; color:#5a6d80; }
+  .alert-list { margin:8px 0 0; padding-left:20px; }
+  .alert-list li { color:#b3261e; margin:4px 0; }
+  .alert-list li.ok { color:#237a3c; }
+  .demo-banner { background:#fff8ec; border:1px solid #f0c27a; border-radius:8px; padding:10px 14px;
+    font-size:13px; color:#7a4d00; margin-bottom:14px; display:none; }
+  .demo-banner.show { display:block; }
+  .quick-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:12px 0; }
+  .quick { text-align:left; background:#f7f9fb; border:1px solid #dbe2ea; border-radius:8px;
+    padding:14px; cursor:pointer; font-family:inherit; }
+  .quick:hover { border-color:#1b4f82; background:#eef3f8; }
+  .quick .qt { font-size:15px; font-weight:700; color:#10283f; }
+  .quick .qs { font-size:12.5px; color:#6b7a89; margin-top:3px; }
+  /* 甘特图 */
+  .gantt { border:1px solid #dbe2ea; border-radius:8px; overflow-x:auto; background:#fff; }
+  .gantt-inner { min-width:820px; }
+  .g-head, .g-row { display:flex; align-items:stretch; }
+  .g-name { width:210px; flex:0 0 210px; padding:8px 12px; font-size:13px; border-right:1px solid #e3eaf1; }
+  .g-name .code { color:#8496a8; font-size:12px; }
+  .g-track { flex:1; position:relative; }
+  .g-head { background:#eef3f8; border-bottom:1px solid #dbe2ea; }
+  .g-head .g-name { font-weight:700; color:#33526e; }
+  .g-tick { position:absolute; top:6px; font-size:11.5px; color:#8496a8; transform:translateX(-50%); white-space:nowrap; }
+  .g-row { border-bottom:1px solid #eef2f6; min-height:44px; }
+  .g-row:hover { background:#f7fafc; }
+  .g-bar { position:absolute; top:11px; height:20px; border-radius:4px; background:#c9dcee;
+    border:1px solid #8fb3d4; min-width:6px; }
+  .g-bar i { display:block; height:100%; background:#1b4f82; border-radius:3px 0 0 3px; }
+  .g-bar.done { background:#cde6d4; border-color:#7dbb90; } .g-bar.done i { background:#237a3c; }
+  .g-bar.over { background:#f6c9c6; border-color:#d93025; } .g-bar.over i { background:#d93025; }
+  .g-bar .g-pct { position:absolute; right:-44px; top:1px; font-size:12px; color:#43566a; white-space:nowrap; }
+  .g-today { position:absolute; top:0; bottom:0; width:2px; background:#f0a13a; z-index:2; }
+  .legend { font-size:12.5px; color:#6b7a89; margin:8px 0; }
+  .legend .sw { display:inline-block; width:22px; height:10px; border-radius:2px; vertical-align:middle; margin:0 4px 0 12px; }
+  .thumb { width:120px; height:90px; object-fit:cover; border:1px solid #ccc; border-radius:4px; }
+  .photo-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; }
+  .photo-item { border:1px solid #dbe2ea; border-radius:6px; padding:8px; font-size:13px; }
+  .photo-item img { width:100%; height:130px; object-fit:cover; border-radius:4px; }
+  #signPad { border:1px solid #999; border-radius:4px; background:#fff; touch-action:none; cursor:crosshair; max-width:100%; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; }
+  .toolbar input, .toolbar select { padding:7px 9px; font-size:13.5px; border:1px solid #c3cfdb; border-radius:5px; font-family:inherit; }
+  .empty { color:#8496a8; font-size:13.5px; padding:10px 0; }
+  footer { text-align:center; color:#8496a8; font-size:12.5px; padding:14px 0 26px; }
+  @media (max-width:900px) {
+    .app { flex-direction:column; }
+    .sidebar { width:100%; flex:none; height:auto; position:static; }
+    #mainNav { display:flex; overflow-x:auto; padding:6px; }
+    #mainNav button { width:auto; white-space:nowrap; border-left:none; border-radius:6px; padding:8px 12px; }
+    #mainNav .ic, .side-foot { display:none; }
+    .wrap { padding:14px 12px 4px; }
+    section.panel { padding:16px 14px; overflow-x:auto; }
+  }
   @media print {
-    body { background: #fff; }
-    nav, form.f, .toolbar, .btn, header p, footer { display: none !important; }
-    section.panel { display: block !important; box-shadow: none; padding: 0; }
-    section.panel:not(.show) { display: none !important; }
+    body { background:#fff; }
+    .sidebar, .topbar, #subNav, form.f, .toolbar, .btn, footer, .demo-banner { display:none !important; }
+    section.panel { border:none; padding:0; }
+    section.panel:not(.show) { display:none !important; }
   }
 </style>
 </head>
 <body>
-<header>
-  <h1>🏗️ 施工管理工具</h1>
-  <p>项目：<span id="projName">某某工程项目</span>
-    　|　今天：<span id="todayStr"></span>
-    　|　数据保存在本机浏览器，刷新不丢失</p>
-</header>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><div class="t">施工管理工具</div><div class="s">工程项目综合管理 · v1.1.1</div></div>
+    <nav id="mainNav">
+      <button data-mod="home" class="active" onclick="showModule('home')"><span class="ic">首</span>首页</button>
+      <button data-mod="control" onclick="showModule('control')"><span class="ic">控</span>项目总控</button>
+      <button data-mod="schedule" onclick="showModule('schedule')"><span class="ic">计</span>项目进度计划</button>
+      <button data-mod="info" onclick="showModule('info')"><span class="ic">信</span>项目基本信息</button>
+      <button data-mod="workbench" onclick="showModule('workbench')"><span class="ic">台</span>工程项目部工作台</button>
+      <button data-mod="wbs" onclick="showModule('wbs')"><span class="ic">W</span>WBS分解</button>
+      <button data-mod="progressMgmt" onclick="showModule('progressMgmt')"><span class="ic">进</span>进度管理</button>
+      <button data-mod="materialsMgmt" onclick="showModule('materialsMgmt')"><span class="ic">物</span>物资管理</button>
+      <button data-mod="equipment" onclick="showModule('equipment')"><span class="ic">设</span>设备管理</button>
+      <button data-mod="laborMgmt" onclick="showModule('laborMgmt')"><span class="ic">劳</span>劳务管理</button>
+      <button data-mod="safety" onclick="showModule('safety')"><span class="ic">安</span>安全管理<span class="badge" id="badgeIssues" style="display:none"></span></button>
+      <button data-mod="quality" onclick="showModule('quality')"><span class="ic">质</span>质量管理</button>
+      <button data-mod="basic" onclick="showModule('basic')"><span class="ic">基</span>基础数据</button>
+    </nav>
+    <div class="side-foot">单文件应用 · 离线可用<br>数据保存在本机浏览器</div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div><div class="crumb" id="crumb">首页 / 数据看板</div>
+      <div class="proj" id="projName">某某工程项目</div></div>
+      <div class="meta"><span class="demo-badge" id="demoBadge" style="display:none">演示数据</span>
+        <span>今天：<span id="todayStr"></span></span>
+        <button class="btn gray small" onclick="exportAllJSON()">导出备份</button></div>
+    </header>
+    <div class="wrap">
+      <div id="subNav"></div>
+      <div class="demo-banner" id="demoBanner">当前显示的是<b>首次打开预置的演示数据</b>（产值、WBS、整改等均为示例，数字由录入数据实时算出）。正式使用前请点
+        <button class="btn small" onclick="clearDemo()">清除演示数据，开始录入</button>
+        或在「基础数据」里导入已有备份。</div>
 
-<div class="wrap">
-  <!-- ======================= 导航 ======================= -->
-  <nav id="mainNav">
-    <button data-sec="dashboard" class="active" onclick="showSec('dashboard')">📊 总览提醒</button>
-    <button data-sec="progress" onclick="showSec('progress')">1 现场进度</button>
-    <button data-sec="labor" onclick="showSec('labor')">2 人员机械</button>
-    <button data-sec="checks" onclick="showSec('checks')">3 质量安全检查</button>
-    <button data-sec="issues" onclick="showSec('issues')">4 问题整改<span class="badge" id="badgeIssues" style="display:none"></span></button>
-    <button data-sec="logs" onclick="showSec('logs')">5 施工日志</button>
-    <button data-sec="materials" onclick="showSec('materials')">9 材料进出场</button>
-    <button data-sec="changes" onclick="showSec('changes')">10 变更签证</button>
-    <button data-sec="concealed" onclick="showSec('concealed')">11 隐蔽验收</button>
-    <button data-sec="photos" onclick="showSec('photos')">12 影像资料</button>
-    <button data-sec="subs" onclick="showSec('subs')">13 分包单位</button>
-    <button data-sec="weather" onclick="showSec('weather')">14 天气停工</button>
-    <button data-sec="accidents" onclick="showSec('accidents')">15 安全事故</button>
-    <button data-sec="report" onclick="showSec('report')">8 报表汇总</button>
-    <button data-sec="data" onclick="showSec('data')">⚙️ 数据管理</button>
-  </nav>
+<!-- ======================= 总览 / 异常提醒（功能6） ======================= -->
 
-  <!-- ======================= 总览 / 异常提醒（功能6） ======================= -->
+  <!-- ======================= 项目总控 ======================= -->
+  <section class="panel" id="sec-control">
+    <h2>项目总控</h2>
+    <p class="hint">一个页面看全项目：产值进度、WBS 各分部完成情况、各业务模块待办数量。数字全部由录入数据计算。</p>
+    <div class="kpi-grid" id="controlKpi"></div>
+    <h3>WBS 分部完成情况</h3>
+    <div id="controlWbs"></div>
+    <h3>各模块待办</h3>
+    <div id="controlTodo"></div>
+  </section>
+
+  <!-- ======================= 项目进度计划（甘特图） ======================= -->
+  <section class="panel" id="sec-gantt">
+    <h2>项目进度计划</h2>
+    <p class="hint">按 WBS 任务的计划起止日期画时间条，深色部分为已完成比例；橙线为今天，<b style="color:#c62828">红色条 = 已超计划完成日期但未完成</b>。任务在「WBS分解」里维护。</p>
+    <div class="legend">图例：<span class="sw" style="background:#1b4f82"></span>进行中（深色为完成部分）
+      <span class="sw" style="background:#237a3c"></span>已完成
+      <span class="sw" style="background:#d93025"></span>超期未完成
+      <span class="sw" style="background:#f0a13a;width:3px"></span>今天</div>
+    <div id="ganttBox"></div>
+    <div class="toolbar"><button class="btn gray" onclick="showModule('wbs')">去 WBS分解 维护任务</button></div>
+  </section>
+
+  <!-- ======================= 项目基本信息 ======================= -->
+  <section class="panel" id="sec-info">
+    <h2>项目基本信息</h2>
+    <p class="hint">项目总产值是首页看板「项目产值进度」的分母，请按合同产值填写（单位：万元）。</p>
+    <form class="f" onsubmit="saveProjectInfo(event)">
+      <div><label>项目名称 <b>*</b></label><input id="piName" required placeholder="例：××小区 3#楼工程"></div>
+      <div><label>项目编号</label><input id="piCode" placeholder="例：XM-2026-001"></div>
+      <div><label>项目总产值（万元）<b>*</b></label><input type="number" id="piTotal" min="0" step="any" required placeholder="例：13500"></div>
+      <div><label>建筑面积（㎡）</label><input type="number" id="piArea" min="0" step="any" placeholder="例：28600"></div>
+      <div><label>建设单位</label><input id="piOwner" placeholder="例：××房地产开发公司"></div>
+      <div><label>施工单位</label><input id="piContractor" placeholder="例：××建设集团有限公司"></div>
+      <div><label>项目经理</label><input id="piManager" placeholder="例：张工"></div>
+      <div><label>项目地点</label><input id="piLocation" placeholder="例：××市××区××路"></div>
+      <div><label>计划开工日期</label><input type="date" id="piStart"></div>
+      <div><label>计划竣工日期</label><input type="date" id="piEnd"></div>
+      <div><label>项目状态</label><select id="piStatus"><option>施工中</option><option>未开工</option><option>停工</option><option>已竣工</option></select></div>
+      <div class="full"><label>项目简介</label><textarea id="piDesc" placeholder="结构形式、层数、主要施工内容等"></textarea></div>
+      <div class="full"><button class="btn" type="submit">保存项目基本信息</button></div>
+    </form>
+    <div id="infoSummary"></div>
+  </section>
+
+  <!-- ======================= 工程项目部工作台 ======================= -->
+  <section class="panel" id="sec-workbench">
+    <h2>工程项目部工作台</h2>
+    <p class="hint">项目部日常入口：常用录入一键直达，今日待办与异常提醒集中显示。</p>
+    <div class="quick-grid">
+      <button class="quick" onclick="showSec('progress')"><div class="qt">记现场进度</div><div class="qs">部位、完成比例、今日产值</div></button>
+      <button class="quick" onclick="showSec('logs')"><div class="qt">写施工日志</div><div class="qs">天气、施工内容、明日计划</div></button>
+      <button class="quick" onclick="showSec('checks')"><div class="qt">质量安全检查</div><div class="qs">检查表打勾打分</div></button>
+      <button class="quick" onclick="showSec('issues')"><div class="qt">问题整改跟踪</div><div class="qs">登记、派单、闭环</div></button>
+      <button class="quick" onclick="showSec('materials')"><div class="qt">材料进出场</div><div class="qs">进场验收与库存</div></button>
+      <button class="quick" onclick="showSec('photos')"><div class="qt">上传影像资料</div><div class="qs">自动加时间水印</div></button>
+    </div>
+    <h3>今日概况</h3>
+    <div class="cards" id="wbCards"></div>
+    <h3>待处理提醒</h3>
+    <ul class="alert-list" id="wbAlerts"></ul>
+    <h3>最近动态</h3>
+    <div id="wbRecent"></div>
+  </section>
+
+  <!-- ======================= WBS分解 ======================= -->
+  <section class="panel" id="sec-wbs">
+    <h2>WBS分解</h2>
+    <p class="hint">把项目拆成分部/分项任务：计划起止、完成率、产值。甘特图按这里画，首页已完成产值按「产值 × 完成率」汇总。超期未完成的任务自动标红。</p>
+    <form class="f" onsubmit="addWbs(event)">
+      <div><label>WBS 编码 <b>*</b></label><input id="wbCode" required placeholder="例：2.1"></div>
+      <div><label>任务名称 <b>*</b></label><input id="wbName" required placeholder="例：主体结构（1-6层）"></div>
+      <div><label>计划开始 <b>*</b></label><input type="date" id="wbStart" required></div>
+      <div><label>计划完成 <b>*</b></label><input type="date" id="wbEnd" required></div>
+      <div><label>完成率（%）<b>*</b></label><input type="number" id="wbProgress" min="0" max="100" step="any" required placeholder="例：68"></div>
+      <div><label>任务产值（万元）<b>*</b></label><input type="number" id="wbOutput" min="0" step="any" required placeholder="例：3200"></div>
+      <div><label>责任人 / 班组</label><input id="wbOwner" placeholder="例：主体施工班组"></div>
+      <div class="full"><button class="btn" type="submit">＋ 保存 WBS 任务</button></div>
+    </form>
+    <div class="toolbar"><button class="btn gray small" onclick="exportCSV('wbs')">导出 CSV</button>
+      <button class="btn gray small" onclick="showModule('schedule')">查看甘特图</button></div>
+    <div id="wbsList"></div>
+  </section>
+
+  <!-- ======================= 设备管理（设备台账） ======================= -->
+  <section class="panel" id="sec-equipment">
+    <h2>设备管理</h2>
+    <p class="hint">现场设备台账：名称型号、数量、进场时间、使用状态。每日台班在「劳务管理 → 人员机械投入」里记录。</p>
+    <form class="f" onsubmit="addEquipment(event)">
+      <div><label>设备名称 <b>*</b></label><input id="eqName" required placeholder="例：塔式起重机"></div>
+      <div><label>规格型号 <b>*</b></label><input id="eqModel" required placeholder="例：QTZ63"></div>
+      <div><label>数量 <b>*</b></label><input type="number" id="eqQty" min="0" step="any" required placeholder="例：1"></div>
+      <div><label>进场日期 <b>*</b></label><input type="date" id="eqEntry" required></div>
+      <div><label>使用状态</label><select id="eqStatus"><option>使用中</option><option>闲置</option><option>维修中</option><option>已退场</option></select></div>
+      <div><label>责任人</label><input id="eqOwner" placeholder="例：设备管理员 王工"></div>
+      <div class="full"><label>备注</label><input id="eqNote" placeholder="例：年检有效期至年底"></div>
+      <div class="full"><button class="btn" type="submit">＋ 保存设备</button></div>
+    </form>
+    <div class="toolbar"><button class="btn gray small" onclick="exportCSV('equipment')">导出 CSV</button></div>
+    <div id="equipmentList"></div>
+  </section>
+
   <section class="panel show" id="sec-dashboard">
-    <h2>总览与异常提醒</h2>
-    <p class="hint">红色就是要马上处理的事：进度滞后、整改超期、安全隐患，系统每天自动算，不用人工盯。</p>
+    <h2>首页 · 数据看板</h2>
+    <p class="hint">产值数字全部由录入数据实时计算：今日产值来自「进度管理」的当日产值，已完成产值来自 WBS 各任务（产值 × 完成率），项目总产值来自「项目基本信息」。红色为待处理事项。</p>
+    <div class="kpi-grid" id="kpiGrid"></div>
+    <h3>项目概况</h3>
     <div class="cards" id="dashCards"></div>
-    <h3>⚠️ 待处理提醒</h3>
+    <h3>待处理提醒</h3>
     <ul class="alert-list" id="alertList"></ul>
     <h3>最近动态</h3>
     <div id="recentList"></div>
@@ -146,6 +348,7 @@
       <div><label>施工部位 <b>*</b></label><input id="pgPart" placeholder="例：3#楼二层" required></div>
       <div><label>计划完成比例（%）</label><input type="number" id="pgPlan" min="0" max="100" value="100"></div>
       <div><label>实际完成比例（%）<b>*</b></label><input type="number" id="pgActual" min="0" max="100" required placeholder="例：80"></div>
+      <div><label>今日产值（万元）</label><input type="number" id="pgOutput" min="0" step="any" placeholder="例：18.6，计入首页看板"></div>
       <div class="full"><label>完成内容 <b>*</b></label><textarea id="pgContent" required placeholder="例：二层梁板钢筋绑扎完成，模板支设完成一半"></textarea></div>
       <div class="full"><label>备注</label><input id="pgNote" placeholder="例：因下雨，下午停工半天"></div>
       <div class="full"><button class="btn" type="submit">＋ 保存进度</button></div>
@@ -190,7 +393,7 @@
       <div><label>检查部位 <b>*</b></label><input id="ckPart" placeholder="例：3#楼二层" required></div>
       <div><label>检查人 <b>*</b></label><input id="ckInspector" required placeholder="例：张工"></div>
       <div class="full"><label>检查项（每行一项）<b>*</b></label>
-        <textarea id="ckItemsText" rows="4"></textarea></div>
+        <textarea id="ckItemsText" rows="6"></textarea></div>
       <div class="full">
         <button class="btn gray" type="button" onclick="buildCheckItems()">↓ 生成检查表（打勾打分）</button>
       </div>
@@ -410,8 +613,8 @@
     <h2>8. 报表汇总</h2>
     <p class="hint">选一段日期，汇总这段时间里的进度、人员机械、检查、整改、材料、停工数据；能导出 CSV，也能直接打印。</p>
     <div class="toolbar">
-      <label>从 <input type="date" id="rpFrom"></label>
-      <label>到 <input type="date" id="rpTo"></label>
+      <span>从 <input type="date" id="rpFrom"></span>
+      <span>到 <input type="date" id="rpTo"></span>
       <button class="btn small" onclick="setReportRange('week')">本周</button>
       <button class="btn small" onclick="setReportRange('month')">本月</button>
       <button class="btn green" onclick="genReport()">生成报表</button>
@@ -423,7 +626,7 @@
 
   <!-- ======================= 数据管理 ======================= -->
   <section class="panel" id="sec-data">
-    <h2>⚙️ 数据管理</h2>
+    <h2>基础数据 · 数据管理</h2>
     <p class="hint">数据保存在本机浏览器里。换电脑、换浏览器之前，先导出备份；到新电脑上再导入，数据就回来了。</p>
     <form class="f" onsubmit="saveProject(event)">
       <div><label>项目名称</label><input id="pjName" placeholder="例：××小区 3#楼工程"></div>
@@ -438,16 +641,19 @@
     <p class="hint" id="storageInfo"></p>
     <h3>危险操作</h3>
     <div class="toolbar">
+      <button class="btn gray" onclick="loadDemo()">恢复演示数据（覆盖当前数据）</button>
       <button class="btn red" onclick="clearAll()">清空全部数据（先导出备份！）</button>
     </div>
     <h3>使用说明</h3>
-    <p class="hint">每个功能的详细用法见随附的用户手册《construction-manager-manual-v1.md》。
+    <p class="hint">左侧按模块导航：首页看板、项目总控、进度计划（甘特图）、WBS分解等；15 项业务功能分布在各模块的子页签里。
        本工具为单文件应用：把这个 HTML 文件拷到任何电脑，用浏览器打开就能用。</p>
   </section>
+    </div>
+    <footer>施工管理工具 v1.1.1 ｜ 单文件网页应用 ｜ 数据保存在本机浏览器（localStorage），换电脑前请先导出备份</footer>
+  </div>
 </div>
 
-<footer>施工管理工具 v1.0 ｜ 单文件网页应用 ｜ 数据保存在本机浏览器（localStorage）</footer>
-
+<div id="exportToast" role="status" aria-live="polite"></div>
 <script>
 "use strict";
 /* ==========================================================================
@@ -461,6 +667,12 @@ var DB = null;   // 内存中的数据库
 function emptyDB() {
   return {
     project: "某某工程项目",
+    demo: false,
+    projectInfo: { name: "", code: "", totalOutput: 0, area: "", owner: "",
+      contractor: "", manager: "", location: "", start: "", end: "",
+      status: "施工中", desc: "" },
+    wbs: [],         // WBS分解任务（甘特图 + 已完成产值）
+    equipment: [],   // 设备台账
     progress: [],    // 1 现场进度
     labor: [],       // 2 人员机械投入
     checks: [],      // 3 质量安全检查
@@ -480,12 +692,143 @@ function emptyDB() {
 function loadDB() {
   try {
     var raw = localStorage.getItem(LS_KEY);
-    if (!raw) return emptyDB();
+    if (!raw) {   /* 首次打开：预置演示数据，看板不为空；清空后不再预置 */
+      var seeded = seedDemo(emptyDB());
+      try { localStorage.setItem(LS_KEY, JSON.stringify(seeded)); } catch (e) {}
+      return seeded;
+    }
     var d = JSON.parse(raw);
-    var base = emptyDB();
-    for (var k in base) if (d[k] === undefined) d[k] = base[k];
-    return d;
+    return mergeDB(d);
   } catch (e) { return emptyDB(); }
+}
+/* 旧版本备份缺新字段时补齐（导入旧备份不丢、不报错） */
+function mergeDB(d) {
+  var base = emptyDB();
+  for (var k in base) if (d[k] === undefined) d[k] = base[k];
+  for (var k2 in base.projectInfo)
+    if (d.projectInfo[k2] === undefined) d.projectInfo[k2] = base.projectInfo[k2];
+  if (Array.isArray(d.checks))
+    d.checks.forEach(function (c) { if (c.items && c.items.length) c.avg = checkAvg(c.items); });
+  return d;
+}
+function dateOffset(n) {
+  var d = new Date(); d.setDate(d.getDate() + n);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" +
+    String(d.getDate()).padStart(2, "0");
+}
+/* 演示数据：日期相对今天生成，产值口径自洽（WBS 产值合计 = 项目总产值） */
+function seedDemo(db) {
+  db.demo = true;
+  db.project = "演示项目：××小区 3#楼工程";
+  db.projectInfo = { name: db.project, code: "XM-DEMO-001", totalOutput: 13500,
+    area: 28600, owner: "××房地产开发公司", contractor: "××建设集团有限公司",
+    manager: "张工", location: "××市××区", start: dateOffset(-120),
+    end: dateOffset(110), status: "施工中",
+    desc: "框架剪力墙结构，地上 12 层。以下均为演示数据，正式使用前请清除。" };
+  var W = function (code, name, s, e, p, o, owner) {
+    return { id: uid(), code: code, name: name, start: dateOffset(s),
+      end: dateOffset(e), progress: p, output: o, owner: owner };
+  };
+  db.wbs = [
+    W("1.1", "施工准备及临建", -120, -90, 100, 300, "项目部"),
+    W("1.2", "土方及基坑支护", -90, -55, 100, 900, "土方班组"),
+    W("1.3", "基础及地下室结构", -55, -10, 100, 2400, "主体施工班组"),
+    W("2.1", "主体结构（1-6层）", -40, 20, 68, 3200, "主体施工班组"),
+    W("2.2", "主体结构（7-12层）", -5, 55, 18, 2600, "主体施工班组"),
+    W("2.3", "砌体工程", -15, -2, 82, 1100, "砌体班组"),
+    W("3.1", "屋面及防水", 25, 60, 0, 650, "防水班组"),
+    W("3.2", "装饰装修", 45, 110, 0, 1450, "装修班组"),
+    W("3.3", "机电安装", -20, 70, 35, 900, "机电班组")
+  ];
+  db.progress = [
+    { id: uid(), date: todayStr(), part: "3#楼五层", planned: 70, actual: 68,
+      content: "五层梁板钢筋绑扎、模板支设", note: "", output: 18.6 },
+    { id: uid(), date: dateOffset(-1), part: "3#楼四层", planned: 100, actual: 100,
+      content: "四层顶板混凝土浇筑完成", note: "", output: 22.4 },
+    { id: uid(), date: dateOffset(-3), part: "3#楼三层砌体", planned: 90, actual: 82,
+      content: "三层砌体砌筑", note: "材料供应不及时", output: 9.8 }
+  ];
+  db.labor = [{ id: uid(), date: todayStr(), workers: 86,
+    trades: "钢筋工 24人\n木工 28人\n混凝土工 12人\n砌体工 14人\n普工 8人",
+    machines: "塔吊 QTZ63 1台班\n施工电梯 1台班\n混凝土泵车 0.5台班", note: "" }];
+  db.checks = [
+    { id: uid(), date: dateOffset(-1), type: "安全检查", part: "3#楼五层",
+      inspector: "张工", result: "不合格，需整改", note: "临边防护 1 处缺失",
+      items: [{ name: "临边防护齐全有效", ok: false, score: 40 },
+              { name: "工人正确佩戴安全帽", ok: true, score: 100 },
+              { name: "高处作业系安全带", ok: true, score: 95 }] },
+    { id: uid(), date: dateOffset(-4), type: "质量检查", part: "3#楼四层",
+      inspector: "李工", result: "合格", note: "",
+      items: [{ name: "钢筋绑扎符合图纸要求", ok: true, score: 96 },
+              { name: "模板支撑牢固，无松动", ok: true, score: 95 }] }
+  ];
+  db.checks.forEach(function (c) { c.avg = checkAvg(c.items); });
+  var I = function (d, part, level, person, dl, title, status) {
+    return { id: uid(), date: dateOffset(d), part: part, level: level,
+      person: person, deadline: dateOffset(dl), finder: "张工", title: title,
+      status: status, history: [{ t: dateOffset(d), s: "登记：待整改" }] };
+  };
+  db.issues = [
+    I(-1, "3#楼五层", "严重（安全隐患）", "主体施工班组", 1, "五层临边防护缺失一段", "待整改"),
+    I(-6, "3#楼三层", "严重（安全隐患）", "砌体班组", -2, "卸料平台限载牌缺失", "整改中"),
+    I(-2, "3#楼四层", "一般", "主体施工班组", 3, "梁底模板拼缝不严，局部漏浆", "待整改"),
+    I(-3, "3#楼二层", "一般", "机电班组", 2, "线管预埋位置偏差", "整改中"),
+    I(-5, "地下室", "较重", "防水班组", 4, "外墙防水搭接长度不足", "待复查"),
+    I(-10, "3#楼一层", "一般", "砌体班组", -6, "砌体灰缝不饱满", "已闭环")
+  ];
+  db.logs = [
+    { id: uid(), date: todayStr(), weather: "晴 8~16℃",
+      content: "五层梁板钢筋绑扎完成 68%，进场 86 人；安全检查发现临边防护缺失，已开整改单。",
+      note: "明日计划五层模板验收" },
+    { id: uid(), date: dateOffset(-1), weather: "多云",
+      content: "四层顶板混凝土浇筑完成，材料进场钢筋 12 吨。", note: "" }
+  ];
+  db.materials = [
+    { id: uid(), date: dateOffset(-1), inOut: "进场", name: "钢筋 HRB400", spec: "Φ20",
+      qty: 12, unit: "吨", supplier: "××钢材公司", accept: "合格", note: "随车带合格证" },
+    { id: uid(), date: dateOffset(-2), inOut: "进场", name: "商品混凝土", spec: "C30",
+      qty: 86, unit: "立方米", supplier: "××商混站", accept: "合格", note: "" },
+    { id: uid(), date: todayStr(), inOut: "出场（领用/退场）", name: "钢筋 HRB400", spec: "Φ20",
+      qty: 5, unit: "吨", supplier: "", accept: "合格", note: "五层梁板领用" }
+  ];
+  db.changes = [{ id: uid(), date: dateOffset(-7), no: "BG-001", type: "设计变更",
+    content: "二层梁截面由 300×600 改为 300×700", days: 2, cost: 18000, status: "已批准" }];
+  db.concealed = [{ id: uid(), date: dateOffset(-12), part: "基础底板",
+    inspector: "监理 王工", result: "合格，可覆盖",
+    content: "底板钢筋绑扎、垫层、防水层检查符合图纸要求", photo: "", sign: "" }];
+  db.subs = [
+    { id: uid(), name: "××劳务公司钢筋班", head: "李四", phone: "13800000000",
+      entry: dateOffset(-100), scope: "主体钢筋绑扎", progress: "施工中", note: "高峰期 30 人" },
+    { id: uid(), name: "××防水工程公司", head: "赵六", phone: "13900000000",
+      entry: dateOffset(-60), scope: "地下室及屋面防水", progress: "施工中", note: "" }
+  ];
+  db.weather = [{ id: uid(), date: dateOffset(-9), type: "大雨", days: 1,
+    full: "是，全天停工", reason: "大雨，基坑积水，塔吊停止作业" }];
+  db.accidents = [{ id: uid(), date: dateOffset(-2), title: "工人未系安全带高处作业",
+    level: "隐患", person: "主体施工班组", status: "处理中",
+    desc: "巡查发现 2 名工人在临边作业未系安全带，已当场制止",
+    handling: "对班组重新安全交底，复查中" }];
+  db.equipment = [
+    { id: uid(), name: "塔式起重机", model: "QTZ63", qty: 1, entry: dateOffset(-110),
+      status: "使用中", owner: "设备管理员 王工", note: "" },
+    { id: uid(), name: "施工电梯", model: "SC200/200", qty: 1, entry: dateOffset(-70),
+      status: "使用中", owner: "设备管理员 王工", note: "" },
+    { id: uid(), name: "挖掘机", model: "220型", qty: 2, entry: dateOffset(-90),
+      status: "闲置", owner: "土方班组", note: "土方已完成，待退场" },
+    { id: uid(), name: "混凝土泵车", model: "47米", qty: 1, entry: dateOffset(-40),
+      status: "使用中", owner: "混凝土班组", note: "" }
+  ];
+  return db;
+}
+function clearDemo() {
+  if (!confirm("清除全部演示数据，开始正式录入？")) return;
+  DB = emptyDB(); saveDB(); renderAll(); showModule("info");
+  alert("演示数据已清除，请先填写项目基本信息与 WBS 分解。");
+}
+function loadDemo() {
+  if (!confirm("恢复演示数据将覆盖当前全部数据，确定吗？（建议先导出备份）")) return;
+  DB = seedDemo(emptyDB()); saveDB(); renderAll(); showModule("home");
+  alert("演示数据已恢复。");
 }
 
 /* 保存到 localStorage（每次增删改后都调用） */
@@ -507,6 +850,57 @@ function esc(s) {   /* 防 XSS：用户输入进表格前先转义 */
 }
 function $(id) { return document.getElementById(id); }
 function val(id) { return $(id).value.trim(); }
+/* 检查平均分按逐项分实时算（保留一位小数），不写死 */
+function checkAvg(items) {
+  if (!items || !items.length) return 0;
+  var v = items.reduce(function (s, it) { return s + (Number(it.score) || 0); }, 0) / items.length;
+  return Math.round(v * 10) / 10;
+}
+/* 导出成功后在页面上给一句可见提示 */
+function showExportMsg(msg) {
+  var t = $("exportToast");
+  if (!t) { alert(msg); return; }
+  t.textContent = msg; t.style.display = "block";
+  clearTimeout(showExportMsg._t);
+  showExportMsg._t = setTimeout(function () { t.style.display = "none"; }, 5000);
+}
+/* 日期框统一显示 2026-12-09：文本框可直接输入，右侧按钮打开系统日期选择器。
+   原生 type=date 的显示格式随系统语言变（美式月日年），故不用它做显示。 */
+function normalizeDateInput(el) {
+  var m = el.value.trim().match(/^(\d{4})[-\/.]?(\d{1,2})[-\/.]?(\d{1,2})$/);
+  if (!m) return;
+  var y = +m[1], mo = +m[2], da = +m[3], d = new Date(y, mo - 1, da);
+  if (d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== da) return;
+  el.value = y + "-" + String(mo).padStart(2, "0") + "-" + String(da).padStart(2, "0");
+}
+function initDateInputs() {
+  document.querySelectorAll('input[type="date"]').forEach(function (el) {
+    el.type = "text"; el.placeholder = "2026-12-09";
+    el.setAttribute("inputmode", "numeric");
+    el.setAttribute("pattern", "\\d{4}-\\d{2}-\\d{2}");
+    el.title = (el.title ? el.title + "；" : "") + "日期格式 2026-12-09，可直接输入或点右侧按钮选日期";
+    var wrap = document.createElement("span"); wrap.className = "date-wrap";
+    el.parentNode.insertBefore(wrap, el); wrap.appendChild(el);
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "date-pick"; btn.textContent = "选日期";
+    btn.title = "选择日期"; btn.setAttribute("aria-label", "选择日期");
+    var picker = document.createElement("input"); picker.type = "date";
+    picker.style.cssText = "position:absolute;opacity:0;width:1px;height:1px;pointer-events:none;";
+    picker.setAttribute("aria-hidden", "true"); picker.tabIndex = -1;
+    wrap.appendChild(btn); wrap.appendChild(picker);
+    btn.addEventListener("click", function () {
+      picker.value = /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : todayStr();
+      if (picker.showPicker) { try { picker.showPicker(); return; } catch (e) {} }
+      picker.focus(); picker.click();
+    });
+    picker.addEventListener("change", function () {
+      if (picker.value) { el.value = picker.value;
+        el.dispatchEvent(new Event("change", { bubbles: true })); }
+    });
+    el.addEventListener("change", function () { normalizeDateInput(el); });
+    el.addEventListener("blur", function () { normalizeDateInput(el); });
+  });
+}
 /* 日期比较用字符串即可（YYYY-MM-DD 字典序 = 时间序） */
 function isOverdue(it) { return it.status !== "已闭环" && it.deadline && it.deadline < todayStr(); }
 function isLag(p) { return Number(p.actual) < Number(p.planned); }
@@ -525,12 +919,49 @@ function byDateDesc(a, b) { return (b.date || "").localeCompare(a.date || ""); }
 /* ==========================================================================
    界面切换
    ========================================================================== */
+var MODULES = {
+  home:        { label: "首页", secs: [["dashboard", "数据看板"]] },
+  control:     { label: "项目总控", secs: [["control", "项目总控"]] },
+  schedule:    { label: "项目进度计划", secs: [["gantt", "甘特图"]] },
+  info:        { label: "项目基本信息", secs: [["info", "项目基本信息"]] },
+  workbench:   { label: "工程项目部工作台", secs: [["workbench", "工作台"], ["logs", "5 施工日志"], ["issues", "4/7 问题整改跟踪"]] },
+  wbs:         { label: "WBS分解", secs: [["wbs", "WBS分解"]] },
+  progressMgmt:{ label: "进度管理", secs: [["progress", "1 现场进度"], ["report", "8 报表汇总"]] },
+  materialsMgmt:{ label: "物资管理", secs: [["materials", "9 材料进出场与验收"]] },
+  equipment:   { label: "设备管理", secs: [["equipment", "设备台账"], ["labor", "2 人员机械投入"]] },
+  laborMgmt:   { label: "劳务管理", secs: [["labor", "2 人员机械投入"], ["subs", "13 分包单位管理"]] },
+  safety:      { label: "安全管理", secs: [["accidents", "15 安全事故登记"], ["checks", "3 质量安全检查"], ["issues", "4/7 问题整改跟踪"], ["weather", "14 天气停工记录"]] },
+  quality:     { label: "质量管理", secs: [["checks", "3 质量安全检查"], ["issues", "4/7 问题整改跟踪"], ["concealed", "11 隐蔽工程验收"], ["changes", "10 设计变更与签证"], ["photos", "12 影像资料"]] },
+  basic:       { label: "基础数据", secs: [["data", "数据管理"], ["info", "项目基本信息"], ["subs", "13 分包单位管理"], ["report", "8 报表汇总"]] }
+};
+var curModule = "home", curSec = "dashboard";
+function showModule(key) {
+  curModule = key;
+  showSec(MODULES[key].secs[0][0]);
+}
 function showSec(name) {
+  /* 若当前模块不含该页，自动切到第一个包含它的模块（快捷入口用） */
+  var inCur = MODULES[curModule].secs.some(function (x) { return x[0] === name; });
+  if (!inCur) {
+    for (var k in MODULES)
+      if (MODULES[k].secs.some(function (x) { return x[0] === name; })) { curModule = k; break; }
+  }
+  curSec = name;
   document.querySelectorAll("section.panel").forEach(function (s) { s.classList.remove("show"); });
   $("sec-" + name).classList.add("show");
   document.querySelectorAll("#mainNav button").forEach(function (b) {
-    b.classList.toggle("active", b.getAttribute("data-sec") === name);
+    b.classList.toggle("active", b.getAttribute("data-mod") === curModule);
   });
+  var secs = MODULES[curModule].secs, sub = $("subNav");
+  if (secs.length > 1) {
+    sub.className = "show";
+    sub.innerHTML = secs.map(function (x) {
+      return '<button class="' + (x[0] === name ? "active" : "") +
+        '" onclick="showSec(\'' + x[0] + '\')">' + x[1] + "</button>";
+    }).join("");
+  } else { sub.className = ""; sub.innerHTML = ""; }
+  var secLabel = (secs.filter(function (x) { return x[0] === name; })[0] || [name, name])[1];
+  $("crumb").textContent = MODULES[curModule].label + " / " + secLabel;
   window.scrollTo(0, 0);
 }
 
@@ -554,13 +985,13 @@ function renderDash() {
   badge.style.display = overdue.length ? "inline-block" : "none";
   badge.textContent = overdue.length;
 
+  $("kpiGrid").innerHTML = kpiHtml();
   $("dashCards").innerHTML =
     card(openIssues.length, "待整改问题（单）", openIssues.length > 0) +
-    card(overdue.length, "⚠️ 超期未整改（单）", overdue.length > 0) +
-    card(lag.length, "⚠️ 进度滞后（条）", lag.length > 0) +
-    card(openAcc.length, "⚠️ 安全隐患 / 未处理事故", openAcc.length > 0) +
-    card(DB.progress.length, "进度记录（条）", false) +
-    card(DB.checks.length, "检查记录（次）", false) +
+    card(overdue.length, "超期未整改（单）", overdue.length > 0) +
+    card(lag.length, "进度滞后（条）", lag.length > 0) +
+    card(openAcc.length, "安全隐患 / 未处理事故", openAcc.length > 0) +
+    card(DB.wbs.filter(wbsOverdue).length, "WBS 超期任务", DB.wbs.filter(wbsOverdue).length > 0) +
     card(closedIssues.length, "已闭环整改（单）", false) +
     card(stopDays, "累计停工（天）", false);
 
@@ -582,7 +1013,11 @@ function renderDash() {
     html += "<li>安全" + esc(a.level) + "未处理：" + esc(a.title) +
       "（责任人 " + esc(a.person) + "，" + esc(a.date) + "）</li>";
   });
-  if (!html) html = '<li class="ok">✅ 目前没有异常提醒，一切正常。</li>';
+  DB.wbs.filter(wbsOverdue).forEach(function (w) {
+    html += "<li>WBS 任务超期：" + esc(w.code) + " " + esc(w.name) + " 计划 " + esc(w.end) +
+      " 完成，完成率 " + esc(w.progress) + "%，已超期 " + dayDiff(w.end, today) + " 天</li>";
+  });
+  if (!html) html = '<li class="ok">目前没有异常提醒，一切正常。</li>';
   $("alertList").innerHTML = html;
 
   /* 最近动态：取各表最新 8 条拼在一起 */
@@ -596,8 +1031,47 @@ function renderDash() {
     ? "<ul>" + feed.slice(0, 8).map(function (f) {
         return "<li>" + esc(f.d) + "　" + esc(f.t) + "</li>";
       }).join("") + "</ul>"
-    : '<p class="empty">还没有记录，先从上面各功能里添加。</p>';
+    : '<p class="empty">还没有记录，先从左侧各模块里添加。</p>';
+  /* 工作台同步同一份提醒与动态 */
+  if ($("wbAlerts")) $("wbAlerts").innerHTML = $("alertList").innerHTML;
+  if ($("wbRecent")) $("wbRecent").innerHTML = $("recentList").innerHTML;
 }
+/* KPI 口径：今日产值=当日进度产值合计；已完成=WBS 产值×完成率；
+   总产值=项目基本信息（未填时取 WBS 产值合计）；安全隐患=严重隐患整改单+未处理事故登记；
+   质量问题=其余未闭环整改单 */
+function kpi() {
+  var today = todayStr();
+  var todayOut = DB.progress.filter(function (p) { return p.date === today; })
+    .reduce(function (s, p) { return s + (Number(p.output) || 0); }, 0);
+  var doneOut = DB.wbs.reduce(function (s, w) {
+    return s + (Number(w.output) || 0) * (Number(w.progress) || 0) / 100; }, 0);
+  var wbsTotal = DB.wbs.reduce(function (s, w) { return s + (Number(w.output) || 0); }, 0);
+  var totalOut = Number(DB.projectInfo.totalOutput) || wbsTotal;
+  var open = DB.issues.filter(function (i) { return i.status !== "已闭环"; });
+  var safety = open.filter(function (i) { return i.level.indexOf("安全隐患") >= 0; }).length +
+    DB.accidents.filter(function (a) { return a.status !== "已处理"; }).length;
+  var quality = open.filter(function (i) { return i.level.indexOf("安全隐患") < 0; }).length;
+  return { todayOut: todayOut, doneOut: doneOut, totalOut: totalOut,
+    pct: totalOut ? doneOut / totalOut * 100 : 0, safety: safety, quality: quality };
+}
+function fmtWan(n) { return (Math.round(n * 10) / 10).toLocaleString("zh-CN"); }
+function kpiHtml() {
+  var k = kpi();
+  function box(lbl, num, unit, sub, cls, bar) {
+    return '<div class="kpi ' + (cls || "") + '"><div class="lbl">' + lbl +
+      '</div><div class="num">' + num + ' <span class="unit">' + unit + "</span></div>" +
+      (bar !== undefined ? '<div class="bar"><i style="width:' + Math.min(100, bar) + '%"></i></div>' : "") +
+      '<div class="sub">' + sub + "</div></div>";
+  }
+  return box("今日产值", fmtWan(k.todayOut), "万元", "当日进度记录产值合计") +
+    box("已完成产值", fmtWan(k.doneOut), "万元", "WBS 各任务产值 × 完成率") +
+    box("项目总产值", fmtWan(k.totalOut), "万元",
+        Number(DB.projectInfo.totalOutput) ? "项目基本信息填写" : "未填总产值，暂按 WBS 合计") +
+    box("项目产值进度", (Math.round(k.pct * 10) / 10), "%", "已完成 ÷ 项目总产值", "amber", k.pct) +
+    box("待整改安全隐患", k.safety, "项", "严重隐患整改单 + 未处理事故登记", k.safety ? "warn" : "") +
+    box("待整改质量问题", k.quality, "项", "未闭环质量类整改单", k.quality ? "amber" : "");
+}
+function wbsOverdue(w) { return Number(w.progress) < 100 && w.end && w.end < todayStr(); }
 function card(num, lbl, isAlert) {
   return '<div class="card' + (isAlert ? " alert" : "") + '"><div class="num">' + num +
     '</div><div class="lbl">' + lbl + "</div></div>";
@@ -624,7 +1098,8 @@ function addProgress(e) {
   DB.progress.push({
     id: uid(), date: val("pgDate"), part: val("pgPart"),
     planned: Number(val("pgPlan") || 100), actual: Number(val("pgActual")),
-    content: val("pgContent"), note: val("pgNote")
+    content: val("pgContent"), note: val("pgNote"),
+    output: val("pgOutput") === "" ? 0 : val("pgOutput")
   });
   saveDB(); renderAll();
   e.target.reset(); $("pgDate").value = todayStr();
@@ -636,11 +1111,11 @@ function renderProgress() {
     return !f || (p.part + p.content).indexOf(f) >= 0;
   });
   if (!rows.length) { $("progressList").innerHTML = '<p class="empty">还没有进度记录。</p>'; return; }
-  var h = '<table><tr><th>日期</th><th>施工部位</th><th>完成内容</th><th>计划%</th><th>实际%</th><th>状态</th><th>备注</th><th>操作</th></tr>';
+  var h = '<table><tr><th>日期</th><th>施工部位</th><th>完成内容</th><th>计划%</th><th>实际%</th><th>产值(万元)</th><th>状态</th><th>备注</th><th>操作</th></tr>';
   rows.forEach(function (p) {
     var lag = isLag(p);
     h += '<tr' + (lag ? ' class="overdue"' : "") + "><td>" + esc(p.date) + "</td><td>" + esc(p.part) +
-      "</td><td>" + esc(p.content) + "</td><td>" + esc(p.planned) + "</td><td>" + esc(p.actual) +
+      "</td><td>" + esc(p.content) + "</td><td>" + esc(p.planned) + "</td><td>" + esc(p.actual) + "</td><td>" + esc(p.output === undefined || p.output === "" ? 0 : p.output) +
       '</td><td>' + (lag ? '<span class="tag red">滞后</span>' : '<span class="tag green">正常</span>') +
       "</td><td>" + esc(p.note) + '</td><td><button class="btn red small" onclick="delItem(\'progress\',\'' + p.id + "')\">删除</button></td></tr>";
   });
@@ -654,7 +1129,8 @@ function addLabor(e) {
   e.preventDefault();
   DB.labor.push({
     id: uid(), date: val("lbDate"), workers: Number(val("lbWorkers")),
-    trades: val("lbTrades"), machines: val("lbMachines"), note: val("lbNote")
+    trades: val("lbTrades").replace(/\r\n?/g, "\n"),
+    machines: val("lbMachines").replace(/\r\n?/g, "\n"), note: val("lbNote")
   });
   saveDB(); renderAll();
   e.target.reset(); $("lbDate").value = todayStr();
@@ -666,9 +1142,10 @@ function renderLabor() {
   if (!rows.length) { $("laborList").innerHTML = '<p class="empty">还没有投入记录。</p>'; return; }
   var h = '<table><tr><th>日期</th><th>人数</th><th>工种与人数</th><th>机械设备与台班</th><th>备注</th><th>操作</th></tr>';
   rows.forEach(function (r) {
-    h += "<tr><td>" + esc(r.date) + "</td><td>" + esc(r.workers) + "</td><td>" +
-      esc(r.trades).replace(/\n/g, "<br>") + "</td><td>" +
-      esc(r.machines).replace(/\n/g, "<br>") + "</td><td>" + esc(r.note) +
+    h += "<tr><td>" + esc(r.date) + "</td><td>" + esc(r.workers) +
+      '</td><td class="multiline">' + esc(r.trades).replace(/\r\n?/g, "\n") +
+      '</td><td class="multiline">' + esc(r.machines).replace(/\r\n?/g, "\n") +
+      "</td><td>" + esc(r.note) +
       '</td><td><button class="btn red small" onclick="delItem(\'labor\',\'' + r.id + "')\">删除</button></td></tr>";
   });
   $("laborList").innerHTML = h + "</table>";
@@ -681,7 +1158,7 @@ var CHECK_TEMPLATES = {
   "质量检查": "钢筋绑扎符合图纸要求\n混凝土强度符合设计要求\n模板支撑牢固，无松动\n砌体灰缝饱满，无通缝\n防水层无破损、无渗漏",
   "安全检查": "临边防护齐全有效\n工人正确佩戴安全帽\n高处作业系安全带\n塔吊限位装置正常\n临时用电符合规范\n消防器材配备齐全"
 };
-function setCheckTemplate() { $("ckItemsText").value = CHECK_TEMPLATES[$("ckType").value]; }
+function setCheckTemplate() { var t = $("ckItemsText"); t.value = CHECK_TEMPLATES[$("ckType").value]; t.scrollTop = 0; }
 /* 把 textarea 里的每行检查项变成“打勾 + 打分”的行 */
 function buildCheckItems() {
   var items = $("ckItemsText").value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
@@ -703,7 +1180,7 @@ function addCheck(e) {
     return { name: n, ok: oks[i].checked, score: Number(scores[i].value || 0) };
   });
   var bad = items.filter(function (it) { return !it.ok || it.score < 60; }).length;
-  var avg = Math.round(items.reduce(function (s, it) { return s + it.score; }, 0) / items.length);
+  var avg = checkAvg(items);
   DB.checks.push({
     id: uid(), date: val("ckDate"), type: val("ckType"), part: val("ckPart"),
     inspector: val("ckInspector"), items: items,
@@ -725,7 +1202,7 @@ function renderChecks() {
     var bad = c.result !== "合格";
     h += '<tr' + (bad ? ' class="overdue"' : "") + "><td>" + esc(c.date) + "</td><td>" + esc(c.type) +
       "</td><td>" + esc(c.part) + "</td><td>" + esc(c.inspector) + "</td><td>" + itemsHtml +
-      "</td><td>" + esc(c.avg) + '</td><td><span class="tag ' + (bad ? "red" : "green") + '">' + esc(c.result) +
+      "</td><td>" + esc(c.items && c.items.length ? checkAvg(c.items) : c.avg) + '</td><td><span class="tag ' + (bad ? "red" : "green") + '">' + esc(c.result) +
       '</span></td><td><button class="btn red small" onclick="delItem(\'checks\',\'' + c.id + "')\">删除</button></td></tr>";
   });
   $("checksList").innerHTML = h + "</table>";
@@ -1197,7 +1674,9 @@ function exportReportCSV() {
   if (!lastReport) { alert("请先点“生成报表”。"); return; }
   var lines = ["项目,数量,说明"];
   lastReport.rows.forEach(function (r) { lines.push(r.map(csvCell).join(",")); });
-  downloadText(lines.join("\n"), "报表_" + lastReport.from + "_" + lastReport.to + ".csv");
+  var fn = "报表_" + lastReport.from + "_" + lastReport.to + ".csv";
+  downloadText(lines.join("\n"), fn);
+  showExportMsg("报表 CSV 已导出：" + fn);
 }
 
 /* ==========================================================================
@@ -1216,7 +1695,9 @@ function downloadText(text, filename) {
 }
 /* 各功能导出的列定义：表头 + 取值函数 */
 var EXPORT_COLS = {
-  progress: [["日期", "date"], ["施工部位", "part"], ["完成内容", "content"], ["计划%", "planned"], ["实际%", "actual"], ["备注", "note"]],
+  progress: [["日期", "date"], ["施工部位", "part"], ["完成内容", "content"], ["计划%", "planned"], ["实际%", "actual"], ["产值(万元)", "output"], ["备注", "note"]],
+  wbs: [["编码", "code"], ["任务名称", "name"], ["计划开始", "start"], ["计划完成", "end"], ["完成率%", "progress"], ["产值(万元)", "output"], ["责任人", "owner"]],
+  equipment: [["设备名称", "name"], ["规格型号", "model"], ["数量", "qty"], ["进场日期", "entry"], ["状态", "status"], ["责任人", "owner"], ["备注", "note"]],
   labor: [["日期", "date"], ["进场人数", "workers"], ["工种与人数", "trades"], ["机械与台班", "machines"], ["备注", "note"]],
   checks: [["日期", "date"], ["类型", "type"], ["部位", "part"], ["检查人", "inspector"], ["结果", "result"], ["平均分", "avg"], ["备注", "note"]],
   issues: [["发现日期", "date"], ["部位", "part"], ["问题描述", "title"], ["等级", "level"], ["责任人", "person"], ["整改期限", "deadline"], ["状态", "status"]],
@@ -1233,14 +1714,20 @@ function exportCSV(coll) {
   if (!rows.length) { alert("没有可导出的数据。"); return; }
   var lines = [cols.map(function (c) { return c[0]; }).join(",")];
   rows.forEach(function (r) {
-    lines.push(cols.map(function (c) { return csvCell(r[c[1]]); }).join(","));
+    lines.push(cols.map(function (c) {
+      var v = r[c[1]];
+      if (coll === "checks" && c[1] === "avg") v = checkAvg(r.items);
+      return csvCell(v);
+    }).join(","));
   });
-  downloadText(lines.join("\n"), coll + "_" + todayStr() + ".csv");
-  alert("已导出 " + rows.length + " 条记录。");
+  var fn = coll + "_" + todayStr() + ".csv";
+  downloadText(lines.join("\n"), fn);
+  showExportMsg("已导出 " + rows.length + " 条记录：" + fn);
 }
 function exportAllJSON() {
-  downloadText(JSON.stringify(DB, null, 2), "施工管理工具_备份_" + todayStr() + ".json");
-  alert("全部数据已导出为备份文件，请妥善保存。");
+  var fn = "施工管理工具_备份_" + todayStr() + ".json";
+  downloadText(JSON.stringify(DB, null, 2), fn);
+  showExportMsg("全部数据已导出为备份文件：" + fn + "，请妥善保存。");
 }
 function importJSON(e) {
   var file = e.target.files[0];
@@ -1251,7 +1738,7 @@ function importJSON(e) {
       var d = JSON.parse(reader.result);
       if (!d || typeof d !== "object" || !Array.isArray(d.progress)) throw new Error("格式不对");
       if (!confirm("导入将覆盖当前全部数据，确定吗？（建议先导出备份）")) return;
-      DB = d; saveDB(); renderAll();
+      DB = mergeDB(d); saveDB(); renderAll();
       alert("备份已导入。");
     } catch (err) { alert("导入失败：不是有效的备份文件。"); }
     e.target.value = "";
@@ -1267,8 +1754,187 @@ function clearAll() {
 function saveProject(e) {
   e.preventDefault();
   DB.project = val("pjName") || "某某工程项目";
+  DB.projectInfo.name = DB.project;
   saveDB(); renderAll();
   alert("项目名称已保存。");
+}
+
+
+/* ==========================================================================
+   v1.1 新增：项目总控 / 甘特图 / 项目基本信息 / 工作台 / WBS / 设备台账
+   ========================================================================== */
+function renderControl() {
+  $("controlKpi").innerHTML = kpiHtml();
+  var rows = DB.wbs.slice().sort(function (a, b) { return a.code.localeCompare(b.code); });
+  $("controlWbs").innerHTML = rows.length
+    ? "<table><tr><th>编码</th><th>任务</th><th>计划完成</th><th>完成率</th><th style='width:220px'>进度</th><th>状态</th></tr>" +
+      rows.map(function (w) {
+        var st = Number(w.progress) >= 100 ? '<span class="tag green">已完成</span>'
+          : wbsOverdue(w) ? '<span class="tag red">超期 ' + dayDiff(w.end, todayStr()) + ' 天</span>'
+          : Number(w.progress) > 0 ? '<span class="tag blue">进行中</span>' : '<span class="tag gray">未开始</span>';
+        return "<tr" + (wbsOverdue(w) ? ' class="overdue"' : "") + "><td>" + esc(w.code) +
+          "</td><td>" + esc(w.name) + "</td><td>" + esc(w.end) + "</td><td>" + esc(w.progress) +
+          '%</td><td><div class="bar"><i style="width:' + Math.min(100, w.progress) +
+          "%;background:" + (wbsOverdue(w) ? "#d93025" : "#237a3c") + '"></i></div></td><td>' + st + "</td></tr>";
+      }).join("") + "</table>"
+    : '<p class="empty">还没有 WBS 任务，先到「WBS分解」录入。</p>';
+  var open = DB.issues.filter(function (i) { return i.status !== "已闭环"; }).length;
+  var todo = [
+    ["进度管理", "进度记录 " + DB.progress.length + " 条，滞后 " + DB.progress.filter(isLag).length + " 条"],
+    ["安全管理", "未处理事故/隐患 " + DB.accidents.filter(function (a) { return a.status !== "已处理"; }).length + " 项，累计停工 " +
+      DB.weather.reduce(function (s, w) { return s + (w.days || 0); }, 0) + " 天"],
+    ["质量管理", "检查 " + DB.checks.length + " 次，待整改 " + open + " 单（超期 " + DB.issues.filter(isOverdue).length + " 单）"],
+    ["物资管理", "材料记录 " + DB.materials.length + " 条，验收不合格 " +
+      DB.materials.filter(function (m) { return m.accept === "不合格"; }).length + " 条"],
+    ["设备管理", "设备 " + DB.equipment.length + " 类，使用中 " +
+      DB.equipment.filter(function (e) { return e.status === "使用中"; }).length + " 类"],
+    ["劳务管理", "分包单位 " + DB.subs.length + " 家，人员机械记录 " + DB.labor.length + " 天"]
+  ];
+  $("controlTodo").innerHTML = "<table><tr><th>模块</th><th>概况</th></tr>" +
+    todo.map(function (t) { return "<tr><td>" + t[0] + "</td><td>" + t[1] + "</td></tr>"; }).join("") + "</table>";
+}
+function renderGantt() {
+  var rows = DB.wbs.slice().sort(function (a, b) {
+    return (a.start || "").localeCompare(b.start || "") || a.code.localeCompare(b.code); });
+  if (!rows.length) {
+    $("ganttBox").innerHTML = '<p class="empty">还没有 WBS 任务，无法画甘特图。先到「WBS分解」录入任务及计划起止日期。</p>';
+    return;
+  }
+  var min = rows.reduce(function (m, w) { return w.start < m ? w.start : m; }, rows[0].start);
+  var max = rows.reduce(function (m, w) { return w.end > m ? w.end : m; }, rows[0].end);
+  var t0 = new Date(min + "T00:00:00").getTime(), t1 = new Date(max + "T00:00:00").getTime();
+  var span = Math.max(1, t1 - t0);
+  function pct(date) { return (new Date(date + "T00:00:00").getTime() - t0) / span * 100; }
+  var ticks = "", d = new Date(t0); d.setDate(1);
+  while (d.getTime() <= t1) {
+    var ds = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-01";
+    if (ds >= min) ticks += '<span class="g-tick" style="left:' + pct(ds) + '%">' +
+      d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "</span>";
+    d.setMonth(d.getMonth() + 1);
+  }
+  var todayPct = pct(todayStr());
+  var todayInRange = todayPct >= 0 && todayPct <= 100;
+  var todayLine = todayInRange
+    ? '<div class="g-today" style="left:' + todayPct + '%"></div>' : "";
+  var legend = todayInRange
+    ? '<p class="legend"><span class="sw" style="background:#f0a13a"></span>今天 ' + todayStr() + '（橙色竖线）</p>' : "";
+  var h = legend + '<div class="gantt"><div class="gantt-inner">' +
+    '<div class="g-head"><div class="g-name">WBS 任务</div><div class="g-track" style="height:30px">' + ticks + "</div></div>";
+  rows.forEach(function (w) {
+    var left = pct(w.start), width = Math.max(1.2, pct(w.end) - left);
+    var cls = Number(w.progress) >= 100 ? "done" : wbsOverdue(w) ? "over" : "";
+    var over = wbsOverdue(w) ? ' <span class="tag red">超期 ' + dayDiff(w.end, todayStr()) + " 天</span>" : "";
+    h += '<div class="g-row"><div class="g-name"><span class="code">' + esc(w.code) + "</span> " +
+      esc(w.name) + over + '<br><span class="code">' + esc(w.start) + " ~ " + esc(w.end) + "</span></div>" +
+      '<div class="g-track">' + todayLine +
+      '<div class="g-bar ' + cls + '" style="left:' + left + "%;width:" + width + '%" title="' +
+      esc(w.name) + " " + esc(w.start) + " ~ " + esc(w.end) + "，完成率 " + esc(w.progress) + '%">' +
+      '<i style="width:' + Math.min(100, w.progress) + '%"></i>' +
+      '<span class="g-pct">' + esc(w.progress) + "%</span></div></div></div>";
+  });
+  $("ganttBox").innerHTML = h + "</div></div>";
+}
+function saveProjectInfo(e) {
+  e.preventDefault();
+  DB.projectInfo = { name: val("piName"), code: val("piCode"),
+    totalOutput: val("piTotal") === "" ? 0 : val("piTotal"), area: val("piArea"),
+    owner: val("piOwner"), contractor: val("piContractor"), manager: val("piManager"),
+    location: val("piLocation"), start: val("piStart"), end: val("piEnd"),
+    status: val("piStatus"), desc: val("piDesc") };
+  DB.project = DB.projectInfo.name || DB.project;
+  saveDB(); renderAll();
+  alert("项目基本信息已保存，首页看板已按新总产值计算。");
+}
+function renderInfo() {
+  var p = DB.projectInfo;
+  if (document.activeElement && document.activeElement.id &&
+      document.activeElement.id.indexOf("pi") === 0) return;  /* 正在填写时不覆盖 */
+  $("piName").value = p.name || DB.project; $("piCode").value = p.code || "";
+  $("piTotal").value = p.totalOutput || ""; $("piArea").value = p.area || "";
+  $("piOwner").value = p.owner || ""; $("piContractor").value = p.contractor || "";
+  $("piManager").value = p.manager || ""; $("piLocation").value = p.location || "";
+  $("piStart").value = p.start || ""; $("piEnd").value = p.end || "";
+  $("piStatus").value = p.status || "施工中"; $("piDesc").value = p.desc || "";
+  var k = kpi();
+  $("infoSummary").innerHTML = "<table><tr><th>项目</th><td>" + esc(DB.project) +
+    "</td><th>状态</th><td>" + esc(p.status || "") + "</td></tr>" +
+    "<tr><th>总产值</th><td>" + fmtWan(k.totalOut) + " 万元</td><th>已完成</th><td>" +
+    fmtWan(k.doneOut) + " 万元（" + (Math.round(k.pct * 10) / 10) + "%）</td></tr>" +
+    "<tr><th>计划工期</th><td colspan='3'>" + esc(p.start || "—") + " ~ " + esc(p.end || "—") +
+    "</td></tr></table>";
+}
+function renderWorkbench() {
+  var today = todayStr(), k = kpi();
+  var laborToday = DB.labor.filter(function (r) { return r.date === today; });
+  var workers = laborToday.reduce(function (s, r) { return s + (r.workers || 0); }, 0);
+  $("wbCards").innerHTML =
+    card(fmtWan(k.todayOut) + " 万", "今日产值", false) +
+    card(workers, "今日进场人数", false) +
+    card(DB.issues.filter(isOverdue).length, "超期未整改（单）", DB.issues.filter(isOverdue).length > 0) +
+    card(DB.wbs.filter(wbsOverdue).length, "WBS 超期任务", DB.wbs.filter(wbsOverdue).length > 0) +
+    card(DB.logs.filter(function (r) { return r.date === today; }).length ? "已写" : "未写",
+         "今日施工日志", !DB.logs.some(function (r) { return r.date === today; }));
+}
+function addWbs(e) {
+  e.preventDefault();
+  if (val("wbEnd") < val("wbStart")) { alert("计划完成日期不能早于计划开始日期。"); return; }
+  DB.wbs.push({ id: uid(), code: val("wbCode"), name: val("wbName"),
+    start: val("wbStart"), end: val("wbEnd"), progress: Number(val("wbProgress")),
+    output: val("wbOutput"), owner: val("wbOwner") });
+  saveDB(); renderAll(); e.target.reset();
+  alert("WBS 任务已保存，甘特图与看板已更新。");
+}
+function setWbsProgress(id) {
+  var w = DB.wbs.find(function (r) { return r.id === id; });
+  if (!w) return;
+  var v = prompt("更新「" + w.name + "」完成率（0-100）：", w.progress);
+  if (v === null) return;
+  v = Number(v);
+  if (isNaN(v) || v < 0 || v > 100) { alert("完成率须为 0-100 的数字。"); return; }
+  w.progress = v; saveDB(); renderAll();
+}
+function renderWbs() {
+  var rows = DB.wbs.slice().sort(function (a, b) { return a.code.localeCompare(b.code); });
+  if (!rows.length) { $("wbsList").innerHTML = '<p class="empty">还没有 WBS 任务。</p>'; return; }
+  var tot = rows.reduce(function (s, w) { return s + (Number(w.output) || 0); }, 0);
+  var h = '<p class="hint">共 ' + rows.length + " 个任务，产值合计 " + fmtWan(tot) + " 万元。</p>" +
+    "<table><tr><th>编码</th><th>任务名称</th><th>计划开始</th><th>计划完成</th><th>完成率</th><th>产值(万元)</th><th>已完成产值</th><th>责任人</th><th>状态</th><th>操作</th></tr>";
+  rows.forEach(function (w) {
+    var od = wbsOverdue(w);
+    var st = Number(w.progress) >= 100 ? '<span class="tag green">已完成</span>'
+      : od ? '<span class="tag red">超期 ' + dayDiff(w.end, todayStr()) + " 天</span>"
+      : Number(w.progress) > 0 ? '<span class="tag blue">进行中</span>' : '<span class="tag gray">未开始</span>';
+    h += "<tr" + (od ? ' class="overdue"' : "") + "><td>" + esc(w.code) + "</td><td>" + esc(w.name) +
+      "</td><td>" + esc(w.start) + "</td><td>" + esc(w.end) + "</td><td>" + esc(w.progress) +
+      "%</td><td>" + esc(w.output) + "</td><td>" + fmtWan(w.output * w.progress / 100) +
+      "</td><td>" + esc(w.owner) + "</td><td>" + st +
+      '</td><td style="white-space:nowrap"><button class="btn small" onclick="setWbsProgress(\'' + w.id +
+      '\')">更新完成率</button> <button class="btn red small" onclick="delItem(\'wbs\',\'' + w.id +
+      "')\">删除</button></td></tr>";
+  });
+  $("wbsList").innerHTML = h + "</table>";
+}
+function addEquipment(e) {
+  e.preventDefault();
+  DB.equipment.push({ id: uid(), name: val("eqName"), model: val("eqModel"),
+    qty: Number(val("eqQty")), entry: val("eqEntry"), status: val("eqStatus"),
+    owner: val("eqOwner"), note: val("eqNote") });
+  saveDB(); renderAll(); e.target.reset(); $("eqEntry").value = todayStr();
+  alert("设备已保存到台账。");
+}
+function renderEquipment() {
+  var rows = DB.equipment.slice();
+  if (!rows.length) { $("equipmentList").innerHTML = '<p class="empty">还没有设备记录。</p>'; return; }
+  var h = "<table><tr><th>设备名称</th><th>规格型号</th><th>数量</th><th>进场日期</th><th>状态</th><th>责任人</th><th>备注</th><th>操作</th></tr>";
+  rows.forEach(function (e) {
+    var cls = e.status === "使用中" ? "green" : e.status === "维修中" ? "red" : "gray";
+    h += "<tr><td>" + esc(e.name) + "</td><td>" + esc(e.model) + "</td><td>" + esc(e.qty) +
+      "</td><td>" + esc(e.entry) + '</td><td><span class="tag ' + cls + '">' + esc(e.status) +
+      "</span></td><td>" + esc(e.owner) + "</td><td>" + esc(e.note) +
+      '</td><td><button class="btn red small" onclick="delItem(\'equipment\',\'' + e.id +
+      "')\">删除</button></td></tr>";
+  });
+  $("equipmentList").innerHTML = h + "</table>";
 }
 
 /* ==========================================================================
@@ -1280,6 +1946,10 @@ function renderAll() {
   renderDash(); renderProgress(); renderLabor(); renderChecks(); renderIssues();
   renderLogs(); renderMaterials(); renderChanges(); renderConcealed(); renderPhotos();
   renderSubs(); renderWeather(); renderAccidents();
+  renderControl(); renderGantt(); renderInfo(); renderWorkbench();
+  renderWbs(); renderEquipment();
+  $("demoBadge").style.display = DB.demo ? "inline-block" : "none";
+  $("demoBanner").className = "demo-banner" + (DB.demo ? " show" : "");
   try {
     var bytes = (localStorage.getItem(LS_KEY) || "").length;
     $("storageInfo").textContent = "当前已用浏览器存储约 " + (bytes / 1024).toFixed(1) +
@@ -1288,10 +1958,11 @@ function renderAll() {
 }
 
 DB = loadDB();
+initDateInputs();
 $("todayStr").textContent = todayStr();
 /* 各日期框默认填今天 */
 ["pgDate", "lbDate", "ckDate", "isDate", "lgDate", "mtDate", "cgDate", "ccDate",
- "phDate", "sbEntry", "wtDate", "acDate"].forEach(function (id) { $(id).value = todayStr(); });
+ "phDate", "sbEntry", "wtDate", "acDate", "eqEntry", "wbStart", "wbEnd"].forEach(function (id) { $(id).value = todayStr(); });
 setCheckTemplate();
 initSignPad();
 setReportRange("week");
