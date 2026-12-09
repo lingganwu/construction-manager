@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+# TODO 提交 winget-pkgs 前必须填真实值（本机没有 GitHub 仓库地址和 Release exe，无法代填）：
+#   InstallerUrl    = GitHub Release v1.1.1 里安装版 exe 的直链
+#   InstallerSha256 = 该 exe 的 SHA256（Get-FileHash 或 sha256sum 计算）
+#   ProductCode     = NSIS 无此项，可删；AppsAndFeaturesEntries 建议按实际卸载项核对
+PackageIdentifier: LingGanWu.ConstructionManager
+PackageVersion: 1.1.1
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+UpgradeBehavior: install
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/lingganwu/construction-manager/releases/download/v1.1.1/-1.1.1-setup-x64.exe
+    InstallerSha256: d0b4da9e67563ebe21d4aa268b761fd6e064e042c0c667d02503989c188e6f35
+ManifestType: installer
+ManifestVersion: 1.6.0

@@ -22,6 +22,18 @@
       "artifactName": "${productName}-${version}-portable-${arch}.${ext}"
     },
     "productName": "施工管理",
+    "appx": {
+      "identityName": "TODO.PartnerCenterIdentityName",
+      "publisher": "CN=TODO-PartnerCenterPublisherId",
+      "publisherDisplayName": "TODO_PUBLISHER_DISPLAY_NAME",
+      "displayName": "施工管理",
+      "applicationId": "ConstructionManager",
+      "backgroundColor": "#1f4e79",
+      "languages": [
+        "zh-CN"
+      ],
+      "setBuildNumber": true
+    },
     "win": {
       "icon": "build/icon.ico",
       "target": [
@@ -59,6 +71,7 @@
     "cap:open": "cap open android",
     "cap:sync": "cap sync android",
     "dist:win": "electron-builder --win",
+    "dist:msix": "node scripts/make-msix-config.js && electron-builder --win appx --config electron-builder.msix.json --publish never",
     "start": "electron ."
   },
   "version": "1.1.1"

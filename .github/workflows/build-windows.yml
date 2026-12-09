@@ -38,6 +38,29 @@ jobs:
           path: dist/*.exe
           if-no-files-found: error
 
+      # MSIX：需要先在 Partner Center 预留应用名，把 Identity/Publisher
+      # 配到仓库 Variables（MSIX_IDENTITY_NAME / MSIX_PUBLISHER /
+      # MSIX_PUBLISHER_DISPLAY）。没配时这一步跳过，不影响 exe 构建。
+      # 商店包由 Microsoft 签名，这里产出的是待提交的 appx/msix 包；
+      # 本地侧载安装验证需另用自签名证书（证书主题须与 Publisher 一致）。
+      - name: 构建 MSIX（已配 Partner Center 身份时）
+        if: vars.MSIX_IDENTITY_NAME != ''
+        env:
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY: ${{ vars.MSIX_PUBLISHER_DISPLAY }}
+        run: npm run dist:msix
+
+      - name: 上传 MSIX
+        if: vars.MSIX_IDENTITY_NAME != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-msix
+          path: |
+            dist/*.msix
+            dist/*.appx
+          if-no-files-found: error
+
       - name: 发 Release（仅打 tag 时）
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
