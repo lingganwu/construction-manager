@@ -5,7 +5,7 @@ PackageVersion: 1.1.1
 PackageLocale: zh-CN
 Publisher: 灵感屋
 PackageName: 施工管理
-License: TODO_CONFIRM_LICENSE
+License: Proprietary
 ShortDescription: 施工现场日常管理工具，数据只保存在本机，不联网。
 Description: 覆盖现场进度、人员机械、质量安全检查、问题整改、施工日志、报表、材料、变更签证、隐蔽验收、影像、分包、天气停工、安全事故等 15 项功能。全部数据保存在本机，不收集用户信息，不联网，不含广告。
 Tags:
